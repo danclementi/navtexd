@@ -158,6 +158,18 @@ func (s *Segmenter) Feed(text string, t float64) {
 	}
 }
 
+// fullWidthEnd reports whether one of the last lines holds the full-width NNNN of the Chinese national service, which
+// is sent as letters (three units AIZ are enough, the fourth may be damaged). Some stations (Dalian) end a message with it
+// and send no plain NNNN after it, so it is the end of the message.
+func fullWidthEnd(lines []Line) bool {
+	for i := len(lines) - 1; i >= 0 && i >= len(lines)-3; i-- {
+		if strings.Contains(lines[i].Text, "AIZAIZAIZ") {
+			return true
+		}
+	}
+	return false
+}
+
 // damagedEnd reports whether four characters are NNNN with exactly one of them unreadable ("NN~N"). It is only used
 // inside a message, where a lone damaged character in the closing group is far likelier than anything else.
 func damagedEnd(t []rune) bool {
@@ -311,7 +323,7 @@ func (s *Segmenter) close(t float64, nnnn bool) {
 	r.EndS = t
 	r.Quality = s.quality(r.StartS, t)
 	switch {
-	case r.Kind == Message && !nnnn:
+	case r.Kind == Message && !nnnn && !fullWidthEnd(r.Lines):
 		r.Kind = Incomplete
 	case r.Kind == Fragment:
 		visible := 0

@@ -116,3 +116,12 @@ func TestDamagedEnd(t *testing.T) {
 		t.Error("damagedEnd accepts too much")
 	}
 }
+
+// The Chinese full-width NNNN (letters AIZ) ends a message even without the plain NNNN after it.
+func TestFullWidthEnd(t *testing.T) {
+	recs := run(t, DefaultConfig(),
+		"\nZCZC FA57\n", "2611171449\n", "ABCDEF\n", "AIZAIZAIZAIZ\n", "\n", "\nZCZC FA53\n", "x\n", "cut short\n")
+	if len(recs) != 2 || recs[0].Kind != Message || recs[1].Kind != Incomplete {
+		t.Fatalf("records %+v", recs)
+	}
+}
