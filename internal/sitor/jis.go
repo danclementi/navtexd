@@ -50,10 +50,10 @@ type JISDecoder struct {
 	nslot   int // slots seen since lock
 	parity  int // -1 unknown, else the parity of the numbers of the slots that carry first copies
 	agree   [2]int
-	fv, tv  [2]int // votes for the normal (0) and the inverted (1) polarity: from the filler words, from the rows of the text
-	started bool   // polarity and parity are known and the text is being printed
-	held    bool   // first byte of a two-byte character is held
-	first   int    // ... -1 if it was unreadable
+	fv, tv  [2]int    // votes for the normal (0) and the inverted (1) polarity: from the filler words, from the rows of the text
+	started bool      // polarity and parity are known and the text is being printed
+	q       []jisByte // bytes waiting to be paired: a look-ahead of a few bytes settles which byte starts a character
+	idle    bool      // only filler so far since the lock or the last message: an unreadable word is noise, not a character
 	nextTry int64
 }
 
@@ -158,7 +158,7 @@ func (d *JISDecoder) step() {
 	d.wstart = d.base + int64(bestAl)
 	d.start = d.wstart
 	d.words, d.bad, d.recent, d.slots, d.sbase, d.nslot, d.parity, d.agree = 0, 0, nil, nil, 0, 0, -1, [2]int{}
-	d.held = false
+	d.q, d.idle = nil, true
 	d.step()
 }
 
@@ -194,6 +194,7 @@ func (d *JISDecoder) unlock(reason string) {
 	if !d.locked {
 		return
 	}
+	d.pump(true)
 	d.locked = false
 	if d.started {
 		d.events = append(d.events, Event{Kind: EvUnlock, Syms: d.wstart - d.start, Words: d.words, Bad: d.bad, Reason: reason})
@@ -201,7 +202,6 @@ func (d *JISDecoder) unlock(reason string) {
 	d.nextTry = d.idxEnd() + jisWindow // a fresh window of symbols is needed
 	d.buf = d.buf[:0]
 	d.base = d.idxEnd()
-	d.held = false
 }
 
 func (d *JISDecoder) word(w []float64) {
@@ -325,40 +325,102 @@ func (d *JISDecoder) mark() string {
 	return "~"
 }
 
-// byteIn takes one code number (-1: unreadable) and prints characters.
+// jisByte is one received byte of text (b = 127 minus the code number; -1: unreadable) and where it came from.
+type jisByte struct {
+	b   int
+	sym int64
+}
+
+// byteIn takes one code number (-1: unreadable). Filler ends what came before and starts an idle stretch, in which an
+// unreadable word is dropped (it cannot be told from a lost filler, and counting it would put the first character of the
+// next message out of step by one byte).
 func (d *JISDecoder) byteIn(code int, sym int64) {
-	if code < 0 {
-		if d.held {
-			d.held = false
-			d.shape.put(d.mark(), sym)
-		} else {
-			d.held, d.first = true, -1
+	b := -1
+	if code >= 0 {
+		b = 127 - code
+		if b != 13 && b != 10 && (b < 0x21 || b > 0x7e) { // filler
+			d.pump(true)
+			d.idle = true
+			return
 		}
+	}
+	if b < 0 && d.idle {
 		return
 	}
-	b := 127 - code
-	switch {
-	case b == 13:
-		d.held = false
-	case b == 10:
-		d.held = false
-		d.shape.put("\n", sym)
-	case b >= 0x21 && b <= 0x7e:
-		if !d.held {
-			d.held, d.first = true, b
+	d.idle = false
+	d.q = append(d.q, jisByte{b, sym})
+	d.pump(false)
+}
+
+func (d *JISDecoder) isEOL(b int) bool { return b == 13 || b == 10 }
+
+// plausible says whether two bytes can be a character of a navigational message: kana, symbols or a level-1 kanji. Rarer
+// characters (the second kanji level) are possible, but three in a row mean that the pairing is off by one.
+func jisPlausible(a, b int) (valid, plausible bool) {
+	if a < 0 || b < 0 {
+		return false, false
+	}
+	if (a < 0x21 || a > 0x28) && (a < 0x30 || a > 0x4f) {
+		return true, false
+	}
+	_, ok := jisx0208.Rune(byte(a), byte(b))
+	return true, ok
+}
+
+// pump pairs the waiting bytes and prints the characters. Unless final, it keeps seven bytes of look-ahead, and when the
+// next three pairs are all implausible while the three pairs one byte further on are all plausible, the first byte is a
+// stray (a lost or doubled code) and is dropped.
+func (d *JISDecoder) pump(final bool) {
+	for len(d.q) > 0 {
+		h := d.q[0]
+		switch h.b {
+		case 13:
+			d.q = d.q[1:]
+			continue
+		case 10:
+			d.q = d.q[1:]
+			d.shape.put("\n", h.sym)
+			continue
+		}
+		eol := false
+		for _, x := range d.q[:min(len(d.q), 8)] {
+			if d.isEOL(x.b) {
+				eol = true
+			}
+		}
+		if !final && !eol && len(d.q) < 8 {
 			return
 		}
-		d.held = false
-		if d.first < 0 {
-			d.shape.put(d.mark(), sym)
+		if len(d.q) < 2 {
+			d.q = nil // a lone first byte at the end of a message
 			return
 		}
-		r, ok := jisx0208.Rune(byte(d.first), byte(b))
-		if !ok {
-			d.shape.put(d.mark(), sym)
-			return
+		if d.isEOL(d.q[1].b) { // the second half of the character is missing
+			d.shape.put(d.mark(), h.sym)
+			d.q = d.q[1:]
+			continue
 		}
-		d.shape.put(string(JISNormalize(r)), sym)
+		if !eol && len(d.q) >= 7 {
+			bad, good := 0, 0
+			for k := 0; k < 3; k++ {
+				if v, p := jisPlausible(d.q[2*k].b, d.q[2*k+1].b); v && !p {
+					bad++
+				}
+				if _, p := jisPlausible(d.q[2*k+1].b, d.q[2*k+2].b); p {
+					good++
+				}
+			}
+			if bad == 3 && good == 3 {
+				d.q = d.q[1:]
+				continue
+			}
+		}
+		if r, ok := jisx0208.Rune(byte(max(h.b, 0)), byte(max(d.q[1].b, 0))); h.b >= 0 && d.q[1].b >= 0 && ok {
+			d.shape.put(string(JISNormalize(r)), h.sym)
+		} else {
+			d.shape.put(d.mark(), h.sym)
+		}
+		d.q = d.q[2:]
 	}
 }
 

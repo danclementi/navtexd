@@ -31,7 +31,7 @@ func jisWordBits(code int) []float64 {
 }
 
 // jisStream builds the symbols of: phasing, then the codes in new slots (every other slot) each repeated five slots later.
-func jisStream(codes []int, pol float64) []fsk.Symbol {
+func jisStream(codes []int, pol float64, junk bool) []fsk.Symbol {
 	var slots []int
 	for i := 0; i < 60; i++ { // phasing: alternating 123 and 102
 		slots = append(slots, []int{123, 102}[i%2])
@@ -54,9 +54,16 @@ func jisStream(codes []int, pol float64) []fsk.Symbol {
 	for k, c := range codes {
 		slots[start+2*k+5] = c
 	}
+	if junk { // a word lost in the idle stretch before the message, both copies
+		slots[start-2], slots[start+3] = -1, -1
+	}
 	// the repeat of code k lands in an even slot (start+2k+5 has the other parity), which holds no new code
 	var syms []fsk.Symbol
 	for _, c := range slots {
+		if c < 0 {
+			syms = append(syms, make([]fsk.Symbol, 10)...)
+			continue
+		}
 		for _, b := range jisWordBits(c) {
 			syms = append(syms, fsk.Symbol{Soft: b * pol * 0.8})
 		}
@@ -87,7 +94,7 @@ func TestJISDecoder(t *testing.T) {
 	for _, pol := range []float64{1, -1} {
 		d := NewJISDecoder(DefaultConfig())
 		var out strings.Builder
-		for _, ev := range append(d.Process(jisStream(jisCodes(bs), pol)), d.Flush()...) {
+		for _, ev := range append(d.Process(jisStream(jisCodes(bs), pol, false)), d.Flush()...) {
 			if ev.Kind == EvText {
 				out.WriteString(ev.Text)
 			}
@@ -96,5 +103,45 @@ func TestJISDecoder(t *testing.T) {
 		if out.String() != want {
 			t.Errorf("pol %+.0f: got %q, want %q", pol, out.String(), want)
 		}
+	}
+}
+
+func jisRun(t *testing.T, bs []byte, junk bool) string {
+	d := NewJISDecoder(DefaultConfig())
+	var out strings.Builder
+	for _, ev := range append(d.Process(jisStream(jisCodes(bs), 1, junk)), d.Flush()...) {
+		if ev.Kind == EvText {
+			out.WriteString(ev.Text)
+		}
+	}
+	return out.String()
+}
+
+func jisHeader() []byte {
+	var bs []byte
+	for _, r := range "ZCZC GA879" {
+		if r == ' ' {
+			bs = append(bs, 0x21, 0x21)
+		} else {
+			bs = append(bs, 0x23, byte(r))
+		}
+	}
+	return append(bs, 13, 10)
+}
+
+// An unreadable word among the filler before the message must not put the pairing of the header out of step.
+func TestJISLostWordInIdle(t *testing.T) {
+	bs := append(jisHeader(), 0x46, 0x7c, 0x4b, 0x5c, 13, 10, 0x23, 'N', 0x23, 'N', 0x23, 'N', 0x23, 'N', 13, 10)
+	if got, want := jisRun(t, bs, true), "ZCZC GA879\n日本\nNNNN\n"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+// A stray byte inside a line puts the pairing off by one; the look-ahead notices and drops it.
+func TestJISStrayByte(t *testing.T) {
+	bs := append(jisHeader(), 0x46, 0x7c, 0x4b, 0x5c, 0x7a, 0x46, 0x7c, 0x4b, 0x5c, 0x46, 0x7c, 0x4b, 0x5c, 0x46, 0x7c, 0x4b, 0x5c, 13, 10)
+	bs = append(bs, 0x23, 'N', 0x23, 'N', 0x23, 'N', 0x23, 'N', 13, 10)
+	if got, want := jisRun(t, bs, false), "ZCZC GA879\n日本日本日本日本\nNNNN\n"; got != want {
+		t.Errorf("got %q, want %q", got, want)
 	}
 }

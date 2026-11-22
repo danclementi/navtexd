@@ -538,7 +538,7 @@
       const frag = document.createDocumentFragment();
       let at = 0, mm;
       while ((mm = re.exec(t))) {
-        frag.append(t.slice(at, mm.index), el("mark", { class: "kwhit", text: mm[0] }));
+        frag.append(t.slice(at, mm.index), el("mark", { class: "kwhit", text: mm[0], title: NX.glossOf(mm[0]) || null }));
         at = mm.index + mm[0].length;
       }
       frag.append(t.slice(at));
@@ -661,7 +661,7 @@
   // Numbers are padded with blanks, not zeros, so that the columns line up.
   const num = (v, d, w) => v.toFixed(d).padStart(w, " ");
   const sum = (c, k) => c.terms.reduce((a, t) => a + (t.k === k ? t.p : 0), 0);
-  const words = (c, k) => [...new Set(c.terms.filter((t) => t.k === k && t.p >= 0 && t.kw).map((t) => t.kw))].join(", ") || "none found";
+  const words = (c, k, en) => [...new Set(c.terms.filter((t) => t.k === k && t.p >= 0 && t.kw).map((t) => t.kw))].map((w) => (en && NX.glossOf(w) ? `${w} (${NX.glossOf(w)})` : w)).join(", ") || "none found";
   function whyPanel(w, byId) {
     const p = el("div", { class: "whyp" });
     if (!w.cands.length || w.kept) p.append(el("div", { class: "small whynote", text: w.reason || "No station was scored." }));
@@ -683,8 +683,8 @@
         el("span", { class: "whys", title: "This station's time slot", text: st ? st.b1 : "" }),
         b,
         el("span", { class: "whytot", text: "Total=" + num(c.score, 2, 5) }),
-        badge("UID=" + num(sum(c, "uid"), 1, 4), "unique: " + words(c, "uid")),
-        badge("GID=" + num(sum(c, "gid"), 2, 4), "geographic: " + words(c, "gid")),
+        badge("UID=" + num(sum(c, "uid"), 1, 4), "unique: " + words(c, "uid", true)),
+        badge("GID=" + num(sum(c, "gid"), 2, 4), "geographic: " + words(c, "gid", true)),
         badge("SLOT=" + num(slotPts, 1, 3), w.b1_known ? "B1 read; ignored" : inSlot ? "message started in slot " + (st ? st.b1 : "") : "message did not start in a slot of this station", w.b1_known),
         badge("DIST=" + num(sum(c, "dist"), 2, 4), "station distance"),
         badge("HIST=" + num(sum(c, "hist"), 2, 4), "station history"),

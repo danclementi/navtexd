@@ -5,12 +5,16 @@
   const D = { stations: [], live: [], byId: new Map(), sel: null, kind: "GID", kw: [], orig: [], ship: [], own: [], extra: false, loaded: false };
   const admin = () => NX.state.role === "admin";
 
+  // the English meaning of a keyword, as the operator wrote it in the keyword list ("" when there is none)
+  NX.gloss = {};
+  NX.glossOf = (k) => NX.gloss[String(k).trim().toUpperCase()] || "";
   NX.stationList = () => D.live; // (the stations in use: not the shipped ones that you deleted)
   NX.reloadStations = () => load();
   NX.loadStations = async () => { if (!D.stations.length) await load(); return D.byId; };
 
   async function load() {
     const j = await api("GET", "/api/stations");
+    NX.gloss = j.gloss || {};
     D.changes = j.changes || { own: 0, deleted: 0, edited: 0 }; D.stations = j.stations; D.live = j.stations.filter((s) => !s.deleted); D.byId = new Map(j.stations.map((s) => [s.id, s]));
     renderStations();
     if (D.sel && !D.byId.has(D.sel)) { D.sel = null; D.kw = D.orig = []; renderKeywords(); } // (the station was removed)
@@ -95,6 +99,22 @@
     renderKeywords();
   }
 
+  // The English column of the keyword list: what the keyword means, written by the operator (kept in navtexd_glossary.json for the
+  // keyword, whichever station has it; it is shown in the tooltips of the keywords found in a message).
+  function glossCell(k) {
+    const have = NX.glossOf(k);
+    if (!admin()) return el("span", { class: "kwen", text: have, title: have });
+    const i = el("input", { type: "text", class: "kwen", value: have, placeholder: "English", maxlength: 300, title: "What this keyword means in English (a note for readers; the identification does not use it)", disabled: D.dead });
+    const save = async () => {
+      const v = i.value.trim();
+      if (v === NX.glossOf(k)) return;
+      try { await api("PUT", "/api/glossary", { keyword: k, text: v }); NX.gloss[k.trim().toUpperCase()] = v; if (!v) delete NX.gloss[k.trim().toUpperCase()]; } catch (e) { alert(e.message || e); i.value = NX.glossOf(k); }
+    };
+    i.onchange = save;
+    i.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); i.blur(); } };
+    return i;
+  }
+
   function renderKeywords() {
     const ul = $("kw-list");
     ul.replaceChildren();
@@ -102,12 +122,12 @@
       const b = el("button", { text: "✕", title: "Delete this keyword", disabled: !admin() || D.dead });
       b.onclick = () => { if (confirm(`Delete keyword "${k}"?`)) { D.kw.splice(i, 1); renderKeywords(); } };
       const cls = !D.orig.includes(k) || (!D.ship.includes(k) && !D.own.includes(k)) ? "new" : D.ship.includes(k) ? "" : "own";
-      ul.append(el("li", { class: cls, title: cls === "own" ? "Yours: not in the table shipped with the program" : cls === "new" ? "Not saved yet" : "" }, el("span", { text: show(k) }), b));
+      ul.append(el("li", { class: cls, title: cls === "own" ? "Yours: not in the table shipped with the program" : cls === "new" ? "Not saved yet" : "" }, el("span", { class: "kwk", text: show(k) }), glossCell(k), b));
     });
     D.ship.filter((k) => !D.kw.includes(k)).forEach((k) => { // shipped keywords that are not in the list (removed by you; saved or not)
       const b = el("button", { text: "\u21ba", title: "Put this shipped keyword back", disabled: !admin() || D.dead });
       b.onclick = () => { D.kw.push(k); renderKeywords(); };
-      ul.append(el("li", { class: "gone", title: "Shipped with the program, removed from the list" }, el("span", { text: show(k) }), b));
+      ul.append(el("li", { class: "gone", title: "Shipped with the program, removed from the list" }, el("span", { class: "kwk", text: show(k) }), glossCell(k), b));
     });
     const n = D.kw.join(",").length;
     const dirty = isDirty();

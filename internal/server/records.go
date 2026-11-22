@@ -46,6 +46,7 @@ func (s *Server) recordRoutes(mux *http.ServeMux, tunnel bool) {
 	mux.HandleFunc("GET /api/stations", s.viewer(tunnel, s.stationList))
 	mux.HandleFunc("GET /api/stations/export", s.viewer(tunnel, s.stationExport))
 	mux.HandleFunc("PUT /api/stations/{id}/keywords", s.admin(tunnel, s.stationKeywords))
+	mux.HandleFunc("PUT /api/glossary", s.admin(tunnel, s.glossarySet))
 	mux.HandleFunc("PUT /api/stations/{id}", s.admin(tunnel, s.stationEdit))
 	mux.HandleFunc("DELETE /api/stations/{id}", s.admin(tunnel, s.stationRemove))
 	mux.HandleFunc("POST /api/stations", s.admin(tunnel, s.stationAdd))
@@ -988,7 +989,7 @@ func (s *Server) stationList(w http.ResponseWriter, r *http.Request, id Identity
 		}
 	}
 	own, deleted, edited := s.cat.Changes()
-	writeJSON(w, 200, map[string]any{"version": ver, "stations": out, "changes": map[string]int{"own": own, "deleted": deleted, "edited": edited}})
+	writeJSON(w, 200, map[string]any{"version": ver, "stations": out, "changes": map[string]int{"own": own, "deleted": deleted, "edited": edited}, "gloss": s.cat.Glossary()})
 }
 
 // stationBody is what the editor sends for a station: the fields that may change, and for a new station the ones that make its key.
@@ -1119,6 +1120,24 @@ func (s *Server) stationKeywords(w http.ResponseWriter, r *http.Request, id Iden
 		s.run.Log("info", fmt.Sprintf("%s keywords of %s %s changed", strings.ToUpper(body.Type), st.Callsign, st.Name))
 	}
 	s.hub.Publish("stations", map[string]any{"changed": n}, false, false)
+	writeJSON(w, 200, map[string]any{"ok": true})
+}
+
+// glossarySet sets (or, with an empty text, removes) the English meaning of one keyword.
+func (s *Server) glossarySet(w http.ResponseWriter, r *http.Request, id Identity) {
+	var body struct {
+		Keyword string `json:"keyword"`
+		Text    string `json:"text"`
+	}
+	if err := readBody(r, &body); err != nil {
+		fail(w, 400, err)
+		return
+	}
+	if err := s.cat.SetGloss(body.Keyword, body.Text); err != nil {
+		fail(w, 400, err)
+		return
+	}
+	s.hub.Publish("stations", map[string]any{"changed": 0}, false, false)
 	writeJSON(w, 200, map[string]any{"ok": true})
 }
 

@@ -113,6 +113,9 @@ type Catalog struct {
 	id       *ident.Identifier
 	st       *store.Store
 
+	gloss     map[string]string // English meanings of keywords (see gloss.go)
+	glossPath string
+
 	disabled map[string]bool // stations (by key) whose messages are not logged
 
 	keys  []string                       // the key of every station of the table (see StationKeys)
@@ -135,6 +138,9 @@ func Open(dir string, st *store.Store) (*Catalog, error) {
 	c := &Catalog{path: filepath.Join(dir, FileName), userPath: filepath.Join(dir, UserFileName), st: st}
 	ov, haveOv, err := readOverlay(c.userPath)
 	if err != nil {
+		return nil, err
+	}
+	if err := c.loadGloss(dir); err != nil {
 		return nil, err
 	}
 	fileBytes, ferr := os.ReadFile(c.path)
