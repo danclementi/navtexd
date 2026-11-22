@@ -5,7 +5,7 @@
 (() => {
   "use strict";
   const NX = window.NX, state = NX.state, $ = (id) => document.getElementById(id);
-  const KEY = "nx-layout", KEYM = "nx-layout-mine", KEYU = "nx-layouts", KEYH = "nx-layouts-hide", MINW = 1400, MINC = 240, MINR = 120, MAXC = 6, MAXR = 6;
+  const KEY = "nx-layout", KEYM = "nx-layout-mine", KEYU = "nx-layouts", KEYH = "nx-layouts-hide", MINW = 1400, MINC = 240, MINR = 120, MAXC = 6, MAXR = 6, MAXK = 4;
   const PRESETS = {
     wide3: { name: "Wide, 3 columns", cols: [
       { w: 1, rows: [{ tab: "status", h: 1 }, { tab: "schedule", h: 1 }] },
@@ -42,17 +42,21 @@
   const clone = (o) => JSON.parse(JSON.stringify(o));
   const mk = (tag, cls, attrs) => { const e = document.createElement(tag); if (cls) e.className = cls; if (attrs) Object.assign(e, attrs); return e; };
   const num = (x) => typeof x === "number" && isFinite(x) && x > 0;
-  const rowOk = (r) => num(r.h) && ((Array.isArray(r.tabs) && r.tabs.length <= 16 && r.tabs.every((t) => typeof t === "string")) || typeof r.tab === "string");
+  // a row is {h, cells: [{tabs, act, w}, ...]}: the tiles side by side in that row of a column (older layouts have rows that are one tile: {h, tabs, act} or {h, tab})
+  const cellOk = (r) => (Array.isArray(r.tabs) && r.tabs.length <= 16 && r.tabs.every((t) => typeof t === "string")) || typeof r.tab === "string";
+  const rowOk = (r) => num(r.h) && (Array.isArray(r.cells) ? r.cells.length > 0 && r.cells.length <= MAXK && r.cells.every((c) => num(c.w) && cellOk(c)) : cellOk(r));
   const valid = (cols) => Array.isArray(cols) && cols.length > 0 && cols.length <= MAXC && cols.every((c) => num(c.w) && Array.isArray(c.rows) && c.rows.length > 0 && c.rows.length <= MAXR && c.rows.every(rowOk));
   // every row becomes {tabs, act, h}; a tab is in one row at most
   function norm(cols) {
     const seen = new Set();
-    return cols.map((c) => ({ w: c.w, rows: c.rows.map((r) => {
+    const cell = (r, w) => {
       const tabs = (Array.isArray(r.tabs) ? r.tabs : [r.tab]).filter((t) => typeof t === "string" && !seen.has(t) && seen.add(t));
-      return { tabs, act: tabs.includes(r.act) ? r.act : tabs[0] || null, h: r.h };
-    }) }));
+      return { tabs, act: tabs.includes(r.act) ? r.act : tabs[0] || null, w };
+    };
+    return cols.map((c) => ({ w: c.w, rows: c.rows.map((r) => ({ h: r.h, cells: Array.isArray(r.cells) ? r.cells.map((x) => cell(x, x.w)) : [cell(r, 1)] })) }));
   }
   const preset = (k) => norm(clone(PRESETS[k].cols));
+  const eachCell = (f) => S.cols.forEach((c) => c.rows.forEach((r) => r.cells.forEach(f)));
 
   // the layouts the operator named (kept in this browser), and the built-in ones the operator removed from the menu
   const NAMEMAX = 32;
@@ -193,7 +197,7 @@
 
   function addTab(t, k) { // a tab is in one tile only: it moves here from the tile that had it
     const from = tiles.find((x) => x !== t && x.r.tabs.includes(k));
-    S.cols.forEach((c) => c.rows.forEach((r) => { if (r !== t.r) r.tabs = r.tabs.filter((x) => x !== k); }));
+    eachCell((r) => { if (r !== t.r) r.tabs = r.tabs.filter((x) => x !== k); });
     if (!t.r.tabs.includes(k)) t.r.tabs.push(k);
     t.r.act = k;
     touch();
@@ -260,7 +264,7 @@
     const rest = vis.filter((x) => x !== k), p = idx - (at >= 0 && at < idx ? 1 : 0), ref = rest[p]; // (undefined: after the last)
     const sameBefore = t.r.tabs.join();
     const from = tiles.find((x) => x !== t && x.r.tabs.includes(k));
-    S.cols.forEach((c) => c.rows.forEach((r) => { r.tabs = r.tabs.filter((x) => x !== k); }));
+    eachCell((r) => { r.tabs = r.tabs.filter((x) => x !== k); });
     t.r.tabs.splice(ref ? t.r.tabs.indexOf(ref) : t.r.tabs.length, 0, k);
     const changed = from || t.r.tabs.join() !== sameBefore;
     t.r.act = k;
@@ -269,20 +273,30 @@
     if (from && !hasVisible(from.r) && tiles.length > 1) { dropRow(from); build(t.r); } else { focusTile(t); sync(); }
   }
 
-  function dropRow(t) { const c = S.cols[t.ci]; c.rows.splice(t.ri, 1); if (!c.rows.length) S.cols.splice(t.ci, 1); }
+  function dropRow(t) { // (takes a tile out of the layout; an emptied row and an emptied column go too)
+    const c = S.cols[t.ci], row = c.rows[t.ri];
+    row.cells.splice(t.cj, 1);
+    if (!row.cells.length) c.rows.splice(t.ri, 1);
+    if (!c.rows.length) S.cols.splice(t.ci, 1);
+  }
 
   function addRowBelow(t) {
     const c = S.cols[t.ci]; if (c.rows.length >= MAXR) return;
-    const h = t.r.h / 2, r = { tabs: [], act: null, h }; t.r.h = h; c.rows.splice(t.ri + 1, 0, r);
+    const h = t.row.h / 2, r = { tabs: [], act: null, w: 1 }; t.row.h = h; c.rows.splice(t.ri + 1, 0, { h, cells: [r] });
+    touch(); build(r);
+  }
+  function addTileRight(t) { // a new tile in the same row, to the right of this one
+    const row = t.row; if (row.cells.length >= MAXK) return;
+    const w = t.r.w / 2, r = { tabs: [], act: null, w }; t.r.w = w; row.cells.splice(t.cj + 1, 0, r);
     touch(); build(r);
   }
   function addColRight(t) {
     if (S.cols.length >= MAXC) return;
-    const c = S.cols[t.ci], w = c.w / 2, r = { tabs: [], act: null, h: 1 }; c.w = w; S.cols.splice(t.ci + 1, 0, { w, rows: [r] });
+    const c = S.cols[t.ci], w = c.w / 2, r = { tabs: [], act: null, w: 1 }; c.w = w; S.cols.splice(t.ci + 1, 0, { w, rows: [{ h: 1, cells: [r] }] });
     touch(); build(r);
   }
   function closeTile(t) { if (tiles.length < 2) return; dropRow(t); touch(); build(); }
-  function equalize() { S.cols.forEach((c) => { c.w = 1; c.rows.forEach((r) => { r.h = 1; }); }); touch(); colEls.forEach((e) => { e.style.flexGrow = 1; }); tiles.forEach((t) => { t.el.style.flexGrow = 1; }); }
+  function equalize() { S.cols.forEach((c) => { c.w = 1; c.rows.forEach((r) => { r.h = 1; r.cells.forEach((x) => { x.w = 1; }); }); }); touch(); colEls.forEach((e) => { e.style.flexGrow = 1; }); tiles.forEach((t) => { t.el.style.flexGrow = 1; t.rowEl.style.flexGrow = 1; }); }
 
   function plusMenu(t) {
     const rows = avail().filter((a) => !t.tabs.includes(a.tab)).map((a) => {
@@ -295,7 +309,8 @@
   function tileMenu(t) {
     return [
       { text: "Add a tile below", off: S.cols[t.ci].rows.length >= MAXR, fn: () => addRowBelow(t) },
-      { text: "Add a column to the right", off: S.cols.length >= MAXC, fn: () => addColRight(t) },
+      { text: "Add a tile to the right", off: t.row.cells.length >= MAXK, tip: "Splits this row: a new tile beside this one", fn: () => addTileRight(t) },
+      { text: "Add a full-height column to the right", off: S.cols.length >= MAXC, fn: () => addColRight(t) },
       { text: "Close this tile", off: tiles.length < 2, tip: "Its tabs wait; the + button or the tab bar brings them back", fn: () => closeTile(t) },
       { sep: true },
       { text: "Equal sizes", fn: equalize },
@@ -305,19 +320,20 @@
   }
 
   // ---- gutters: drag to give one neighbour more room (the weights are kept as ratios, so a resized window keeps the proportions) ----
-  function gutter(kind, ci, ri) {
-    const g = mk("div", "gut " + kind);
+  function gutter(kind, ci, ri, cj) {
+    const g = mk("div", "gut " + (kind === "c" ? "v" : kind));
     g.title = "Drag to resize. Double-click: share the space of the two neighbours equally.";
     g.setAttribute("role", "separator");
     const pair = () => {
       const v = kind === "v";
+      if (kind === "c") { const row = S.cols[ci].rows[ri]; return [{ el: tiles.find((t) => t.ci === ci && t.ri === ri && t.cj === cj - 1).el, o: row.cells[cj - 1], k: "w" }, { el: tiles.find((t) => t.ci === ci && t.ri === ri && t.cj === cj).el, o: row.cells[cj], k: "w" }]; }
       return v ? [{ el: colEls[ci - 1], o: S.cols[ci - 1], k: "w" }, { el: colEls[ci], o: S.cols[ci], k: "w" }]
-        : [{ el: tiles.find((t) => t.ci === ci && t.ri === ri - 1).el, o: S.cols[ci].rows[ri - 1], k: "h" }, { el: tiles.find((t) => t.ci === ci && t.ri === ri).el, o: S.cols[ci].rows[ri], k: "h" }];
+        : [{ el: tiles.find((t) => t.ci === ci && t.ri === ri - 1).rowEl, o: S.cols[ci].rows[ri - 1], k: "h" }, { el: tiles.find((t) => t.ci === ci && t.ri === ri).rowEl, o: S.cols[ci].rows[ri], k: "h" }];
     };
     g.onpointerdown = (e) => {
       if (e.button) return;
       e.preventDefault();
-      const v = kind === "v", [A, B] = pair();
+      const v = kind !== "h", [A, B] = pair();
       const px = (x) => (v ? x.el.offsetWidth : x.el.offsetHeight), a0 = px(A), b0 = px(B), min = v ? MINC : MINR, wsum = A.o[A.k] + B.o[B.k], start = v ? e.clientX : e.clientY;
       if (a0 + b0 < 2 * min) return;
       g.setPointerCapture(e.pointerId); g.classList.add("drag");
@@ -338,7 +354,7 @@
   // to add up to the number of tiles in the column (and the number of columns); the proportions stay
   function fit() {
     const ws = S.cols.reduce((a, c) => a + c.w, 0);
-    S.cols.forEach((c) => { c.w *= S.cols.length / ws; const hs = c.rows.reduce((a, r) => a + r.h, 0); c.rows.forEach((r) => { r.h *= c.rows.length / hs; }); });
+    S.cols.forEach((c) => { c.w *= S.cols.length / ws; const hs = c.rows.reduce((a, r) => a + r.h, 0); c.rows.forEach((r) => { r.h *= c.rows.length / hs; const ks = r.cells.reduce((a, x) => a + x.w, 0); r.cells.forEach((x) => { x.w *= r.cells.length / ks; }); }); });
   }
 
   // the whole grid again (a preset was chosen, or a tile was added or closed); focusRow: the row to focus afterwards
@@ -346,26 +362,34 @@
     fit();
     const had = focusRow || (focusT && focusT.r);
     if (ro) { ro.disconnect(); ro = null; }
+    // moving a section to another place in the page resets the scroll position of the lists inside it (the Log, the Report...):
+    // note where they were and put them back
+    const scrolled = [];
+    for (const k in secs) [secs[k], ...secs[k].querySelectorAll("*")].forEach((e) => { if (e.scrollTop > 0 || e.scrollLeft > 0) scrolled.push([e, e.scrollTop, e.scrollLeft]); });
     if (root) root.remove();
     root = mk("div"); root.id = "tiles"; tiles = []; colEls = [];
     S.cols.forEach((c, ci) => {
       if (ci) root.append(gutter("v", ci));
       const col = mk("div", "tcol"); col.style.flexGrow = c.w; colEls.push(col);
-      c.rows.forEach((r, ri) => {
+      c.rows.forEach((row, ri) => {
         if (ri) col.append(gutter("h", ci, ri));
+        const rowEl = mk("div", "trow"); rowEl.style.flexGrow = row.h; col.append(rowEl);
+        row.cells.forEach((r, cj) => {
+        if (cj) rowEl.append(gutter("c", ci, ri, cj));
         const el = mk("div", "tile"), head = mk("div", "tilehead"), strip = mk("div", "tilestrip"), btns = mk("div", "tilebtns"), body = mk("div", "tilebody");
         const plus = mk("button", "tilebtn"), more = mk("button", "tilebtn"), empty = mk("div", "tileempty");
         plus.type = more.type = "button"; plus.textContent = "+"; more.textContent = "⋮";
         plus.title = "Add a tab to this tile"; more.title = "Tiles: add, close, equal sizes"; plus.setAttribute("aria-label", "Add a tab to this tile"); more.setAttribute("aria-label", "Tile menu");
         empty.textContent = "Empty tile. Add a tab with the + button, or close the tile in the ⋮ menu.";
-        el.style.flexGrow = r.h;
-        btns.append(plus, more); head.append(strip, btns); body.append(empty); el.append(head, body); col.append(el);
-        const t = { el, strip, body, empty, c, r, ci, ri, tabs: [], act: null };
+        el.style.flexGrow = r.w;
+        btns.append(plus, more); head.append(strip, btns); body.append(empty); el.append(head, body); rowEl.append(el);
+        const t = { el, rowEl, strip, body, empty, c, row, r, ci, ri, cj, tabs: [], act: null };
         plus.onclick = () => popOpen(plus, plusMenu(t));
         more.onclick = () => popOpen(more, tileMenu(t));
         el.addEventListener("pointerdown", () => { if (focusT !== t) focusTile(t); }, true);
         el.addEventListener("focusin", () => { if (focusT !== t) focusTile(t); });
         tiles.push(t);
+        });
       });
       root.append(col);
     });
@@ -373,6 +397,7 @@
     focusT = tiles.find((t) => t.r === had) || null;
     resolve(); focusTile(focusT || tiles.find((t) => t.act === state.tab) || tiles[0]);
     sync();
+    scrolled.forEach(([e, top, left]) => { if (e.isConnected && e.clientHeight > 0) { e.scrollTop = top; e.scrollLeft = left; } });
     ro = new ResizeObserver(notify); tiles.forEach((t) => ro.observe(t.body));
   }
 

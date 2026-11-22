@@ -1,0 +1,4 @@
+0e4fe343fc2ea1dd38abee1b50b8881674e05f763af33fee101cbf31d6596604  navtexd-v0.10-linux-amd64.tar.gz
+843229d83943b104871f38c0262b878e786c77d073a3cd03b797fcca8276527b  navtexd-v0.10-linux-arm64.tar.gz
+eaf4d7d9f5959ff8c7f481622aedeec483c59d7049f30a8ef1de460abb862012  navtexd-v0.10-linux-armv7.tar.gz
+fcfdab15169ee68dbde4ddeb4c819b41aab5a90cfc4f95612a5c65dc37514660  navtexd-v0.10-windows.zip

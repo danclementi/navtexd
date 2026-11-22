@@ -44,7 +44,7 @@
 <li><strong>Real or complex audio.</strong> A channel accepts real-valued audio (a receiver's audio output, a sound card or virtual audio cable, a WAV file, raw samples on standard input) or complex I/Q from SDR hardware.</li>
 <li><strong>Several channels from one I/Q stream.</strong> Channels can share one input if desired. A single 48 kHz wideband I/Q stream can, for example, feed a 490 kHz and a 518 kHz decoder at the same time.</li>
 <li><strong>I/Q over the network.</strong> The program can accept I/Q streams over Ethernet from OpenHPSDR radios (Protocol 1: Hermes, Hermes Lite, ANAN and similar; Protocol 2: for example the HPSDR bridge of UberSDR, which needs it for more than one receiver), from an Airspy HF+ through the SpyServer program, and from an SDRplay receiver through the headless SDRconnect server.</li>
-<li><strong>NAVTEX channels.</strong> 518, 490, 486, 424 and 4209.5 kHz can be selected. Support for 424 kHz is incomplete at this time: a transmission on it may show no decoded text.</li>
+<li><strong>NAVTEX channels.</strong> 518, 490, 486, 424 and 4209.5 kHz can be selected. The Japanese service on 424 kHz uses a different code (10-unit words, JIS X 0208 text); it has its own decoder and the messages are shown in Japanese. This decoder is new and has so far been tested on only a few recordings.</li>
 <li><strong>No calibration required.</strong> The carrier and the symbol timing are tracked continuously, so the sound card or SDR sample rate does not need to be calibrated.</li>
 <li><strong>Automatic polarity.</strong> The decoder detects and adapts, whether the audio signal is received in USB or LSB, selecting mark and space correctly.</li>
 </ul>
@@ -74,7 +74,7 @@
 <li><strong>Layouts:</strong> on a screen at least 1400 pixels wide, the Layout menu at the right of the tab bar shows several tabs side by side in tiles (for example Monitor and Schedule on the left, Spectrum and Log in the middle, Report and Options on the right). On a narrower window the page shows one tab at a time, as before. The layout is kept in this browser.
 <ul>
 <li><strong>Tiles and stacks.</strong> A tile can hold one tab or a stack of tabs. Its tab strip at the top shows them: a click picks the one to show, the &times; takes a tab out of the tile, and the + button adds a tab. A tab is in one tile at a time, so it moves there from the tile that had it.</li>
-<li><strong>The &#8942; button of a tile</strong> adds a tile below, adds a column to the right, closes the tile or makes all sizes equal.</li>
+<li><strong>The &#8942; button of a tile</strong> adds a tile below, adds a tile to the right (splitting the row), adds a full-height column to the right, closes the tile or makes all sizes equal.</li>
 <li><strong>Moving tabs.</strong> Drag a tab title to move it within its tile (drop it at the place in the strip), or into another tile (drop it anywhere on that tile: it goes to the end of the strip, or where you drop it on the strip). It leaves the tile it came from. Escape cancels the drag.</li>
 <li><strong>The tab bar.</strong> A click on a tab in the tab bar goes to the tile that has it, or else joins the stack of the tile you used last.</li>
 <li><strong>Sizes.</strong> Drag the space between tiles to resize them; a double-click on it shares the space of its two neighbours equally.</li>

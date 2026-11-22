@@ -310,7 +310,7 @@
 <ul>
 <li><strong>Timing lock on balanced signals (step 4):</strong> the timing metric is weak on centred, balanced signals and gets worse with a narrower channel filter. The default <code class="opt">{receiver.demod.timing_confidence}</code> was lowered to 0.015 because of this.</li>
 <li><strong>Carrier search bias (step 2):</strong> the comb search tends to give about &minus;3.5 Hz while the tracker settles at +15 to +20 Hz on the same signal. This is why the retune check can be vetoed by the tracker.</li>
-<li><strong>424 kHz (incomplete):</strong> support for 424 kHz is not complete at this time. A transmission on that channel may be received without any decoded text.</li>
+<li><strong>424 kHz (Japan):</strong> the demodulator is the same, but the characters are 10-unit words (seven data bits, LSB first, and a 3-bit count of the zero bits) that carry JIS X 0208 text, so the 7-bit framing of the other channels does not apply. The channel uses its own framer, which finds the word alignment from the count, the polarity from the filler words and the rows of the text, and the slots with the first copies from their agreement with the words five places later. The framing options of the Decoder group do not apply to it. It has been tested on only a few recordings of the station at Naha.</li>
 <li><strong>Soft lock in noise (step 5):</strong> the soft framing can emit random valid-looking characters in noise. Weak-character gating has been left out on purpose, to keep the logic close to the original.</li>
 </ul>
 </main>

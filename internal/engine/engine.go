@@ -92,6 +92,10 @@ type qpoint struct{ t, q float64 }
 // groups of three letters per character and has digits only in its header.
 func isChinese(hz float64) bool { return math.Abs(hz-486000) < 1000 }
 
+// isJapanese says whether a channel frequency is that of the national NAVTEX service of Japan (424 kHz), which sends
+// 10-unit codes with JIS X 0208 text and needs its own framer (sitor.JISDecoder).
+func isJapanese(hz float64) bool { return math.Abs(hz-424000) < 1000 }
+
 type Engine struct {
 	unshiftLine bool // a line end returns the decoder to the letters shift (see isChinese)
 	scope       *Scope
@@ -165,7 +169,11 @@ func New(fs, centreHz float64, kind iq.Kind, cfg config.Config, h Handlers) (*En
 	e.unshiftLine = isChinese(chHz)
 	dcfg := cfg.Decoder
 	dcfg.UnshiftOnLine = e.unshiftLine
-	e.dec = sitor.New(dcfg)
+	if isJapanese(chHz) {
+		e.dec = sitor.NewJISDecoder(dcfg)
+	} else {
+		e.dec = sitor.New(dcfg)
+	}
 	e.seg = segment.New(cfg.Segment, e.Quality, func(r segment.Record) {
 		if e.h.Record != nil {
 			e.h.Record(r)

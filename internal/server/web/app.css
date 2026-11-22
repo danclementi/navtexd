@@ -675,7 +675,8 @@ nav button.vis:not(.on) { color: var(--ink); }
 body.tiled nav, body.tiled main { max-width: none; }
 #tiles { flex: 1 1 auto; min-height: 0; display: flex; align-items: stretch; background: var(--bg); border-radius: 0 8px 8px 8px; }
 .tcol { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
-.tile { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; border: 2px solid var(--tabline); border-radius: 8px; background: var(--panel); overflow: hidden; }
+.trow { flex: 1 1 0; min-height: 0; display: flex; flex-direction: row; }
+.tile { flex: 1 1 0; min-height: 0; min-width: 0; display: flex; flex-direction: column; border: 2px solid var(--tabline); border-radius: 8px; background: var(--panel); overflow: hidden; }
 .tile.focus { border-color: var(--accent); }
 .tilehead { flex: none; display: flex; align-items: flex-end; gap: 6px; padding: 3px 4px 0 6px; border-bottom: 1px solid var(--tabline); background: color-mix(in srgb, var(--line) 45%, var(--bg)); }
 .tile.focus .tilehead { background: color-mix(in srgb, var(--accent) 18%, var(--panel)); }
