@@ -356,6 +356,56 @@ func (d *JISDecoder) isEOL(b int) bool { return b == 13 || b == 10 }
 
 // plausible says whether two bytes can be a character of a navigational message: kana, symbols or a level-1 kanji. Rarer
 // characters (the second kanji level) are possible, but three in a row mean that the pairing is off by one.
+// jisWin is how many pairs shifted() looks at.
+const jisWin = 6
+
+// pairScore says how well two bytes look like one character of this kind of text: alphanumerics (the numbers of
+// positions and dates) score highest, then kana, then symbols, kanji count nothing, and a pair that cannot be a
+// character counts against.
+func pairScore(a, b int) int {
+	valid, ok := jisPlausible(a, b)
+	switch {
+	case !valid:
+		return 0
+	case !ok:
+		return -1
+	case a == 0x23:
+		return 3
+	case a == 0x24 || a == 0x25:
+		return 2
+	case a == 0x21:
+		return 1
+	}
+	return 0
+}
+
+// shifted reports whether the bytes from the second one on pair up so much better than those from the first that the first
+// is a stray byte (or the lost half of a character). Pairs after a one-byte shift are mostly kanji or impossible cells,
+// whereas the right pairing of figures, kana and symbols (most of what a message holds apart from kanji) scores high.
+func (d *JISDecoder) shifted() bool {
+	score := func(from int) (ps []int) {
+		for k := from; k+1 < len(d.q) && len(ps) < jisWin; k += 2 {
+			if d.isEOL(d.q[k].b) || d.isEOL(d.q[k+1].b) {
+				break
+			}
+			ps = append(ps, pairScore(d.q[k].b, d.q[k+1].b))
+		}
+		return
+	}
+	p0, p1 := score(0), score(1)
+	n := min(len(p0), len(p1))
+	if n < 4 || p0[0] > 0 { // a first pair that is figures or kana is a character; the trouble may lie further on
+		return false
+	}
+	sum := func(ps []int) (s int) {
+		for _, v := range ps[:n] {
+			s += v
+		}
+		return
+	}
+	return sum(p1)-sum(p0) >= 6
+}
+
 func jisPlausible(a, b int) (valid, plausible bool) {
 	if a < 0 || b < 0 {
 		return false, false
@@ -383,12 +433,12 @@ func (d *JISDecoder) pump(final bool) {
 			continue
 		}
 		eol := false
-		for _, x := range d.q[:min(len(d.q), 8)] {
+		for _, x := range d.q[:min(len(d.q), 2*jisWin+1)] {
 			if d.isEOL(x.b) {
 				eol = true
 			}
 		}
-		if !final && !eol && len(d.q) < 8 {
+		if !final && !eol && len(d.q) < 2*jisWin+1 {
 			return
 		}
 		if len(d.q) < 2 {
@@ -397,6 +447,10 @@ func (d *JISDecoder) pump(final bool) {
 		}
 		if d.isEOL(d.q[1].b) { // the second half of the character is missing
 			d.shape.put(d.mark(), h.sym)
+			d.q = d.q[1:]
+			continue
+		}
+		if d.shifted() { // an extra or a lost byte put the pairs out of step: drop the first byte
 			d.q = d.q[1:]
 			continue
 		}
