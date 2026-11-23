@@ -107,8 +107,24 @@ func fitStation(name string, w int) string {
 	return strings.TrimRight(string([]rune(name[:len(name)-len(cc)])[:keep]), " ") + cc
 }
 
+// reportLess is the order of a report: by frequency, then by the decoding channel that received the record, then by time.
+func reportLess(a, b store.Record) bool {
+	ra, rb := reportRank(a.Channel), reportRank(b.Channel)
+	if ra != rb {
+		return ra < rb
+	}
+	if ra == len(reportOrder) && a.Channel != b.Channel {
+		return a.Channel < b.Channel
+	}
+	if a.Rcv != b.Rcv {
+		return a.Rcv < b.Rcv
+	}
+	return a.Received.Before(b.Received)
+}
+
 // reportRecords returns the stored records for ids, once each; IDs that no longer exist are dropped. They are grouped by
-// frequency (518, 490, 486, 424, 4209.5 kHz, any other after those) and in time order within a group.
+// frequency (518, 490, 486, 424, 4209.5 kHz, any other after those), within a frequency by decoding channel (the receivers
+// that listen to the same frequency with other antennas), and in time order within a channel.
 func (s *Server) reportRecords(ids []int64) []store.Record {
 	seen := map[int64]bool{}
 	var recs []store.Record
@@ -121,16 +137,7 @@ func (s *Server) reportRecords(ids []int64) []store.Record {
 			recs = append(recs, rec)
 		}
 	}
-	sort.SliceStable(recs, func(i, j int) bool {
-		ri, rj := reportRank(recs[i].Channel), reportRank(recs[j].Channel)
-		if ri != rj {
-			return ri < rj
-		}
-		if ri == len(reportOrder) && recs[i].Channel != recs[j].Channel {
-			return recs[i].Channel < recs[j].Channel
-		}
-		return recs[i].Received.Before(recs[j].Received)
-	})
+	sort.SliceStable(recs, func(i, j int) bool { return reportLess(recs[i], recs[j]) })
 	return recs
 }
 
@@ -161,7 +168,7 @@ func (s *Server) reportList(w http.ResponseWriter, r *http.Request, id Identity)
 	writeJSON(w, 200, map[string]any{"records": out})
 }
 
-// reportText answers POST /api/report/text {ids, info}: the report as plain text, grouped by frequency and in time order. info (the operator's
+// reportText answers POST /api/report/text {ids, info}: the report as plain text, grouped by frequency (a blank line between the decoding channels of one frequency) and in time order. info (the operator's
 // personal information, administrators only) goes before or after the messages, or is left out.
 func (s *Server) reportText(w http.ResponseWriter, r *http.Request, id Identity) {
 	q, ok := readReportReq(w, r)
@@ -215,6 +222,8 @@ func (s *Server) reportText(w http.ResponseWriter, r *http.Request, id Identity)
 			}
 			put("%s", head)
 			put("%s", strings.Repeat("-", len(head)))
+		} else if rec.Rcv != recs[i-1].Rcv {
+			put("") // a blank line between the decoding channels of one frequency
 		}
 		put("%s", rows[i].text(khzW, callW))
 	}

@@ -1,5 +1,5 @@
 "use strict";
-// Report tab: the records this user added from the Log tab (the list is kept in this browser, see replist.js), in time order.
+// Report tab: the records this user added from the Log tab (the list is kept in this browser, see replist.js), in time order (by frequency, decoding channel and time).
 (() => {
   const NX = window.NX, $ = NX.$, el = NX.el, api = NX.api;
   const R = { rows: [], sel: new Set(), anchor: -1, edited: null, shown: 0 }; // edited: { text, key } while the report text has been edited by hand (key: the list and choices the generated text was made for)
@@ -7,11 +7,12 @@
 
   function render() {
     const tb = document.querySelector("#rp-table tbody");
-    tb.replaceChildren(...R.rows.map((r) => {
+    tb.replaceChildren(...R.rows.flatMap((r, i) => {
       const tr = el("tr", { "data-id": r.id, class: R.sel.has(r.id) ? "sel" : "" });
+      const p = R.rows[i - 1], gap = p && p.ch === r.ch && (p.rcv | 0) !== (r.rcv | 0); // a blank row between the decoding channels of one frequency
       tr.append(el("td", { text: NX.stamp(r.rx) }), el("td", { text: r.ch }), el("td", { text: r.q.toFixed(0) }), el("td", { text: (r.b1 || "?") + r.b2 + (r.ser || "") }),
         el("td", { text: r.st + (r.cmt ? ` [${r.cmt}]` : "") }), el("td", { class: "km", text: r.km ? r.km.toFixed(0) : "" }), el("td", { text: r.kind }));
-      return tr;
+      return gap ? [el("tr", { class: "rp-gap", "aria-hidden": "true" }, el("td", { colspan: 7 })), tr] : [tr];
     }));
     $("rp-count").textContent = `${R.rows.length} record${R.rows.length === 1 ? "" : "s"}`;
     $("rp-remove").disabled = !R.sel.size;

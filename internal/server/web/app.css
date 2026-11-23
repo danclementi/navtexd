@@ -580,6 +580,7 @@ input.tm.rel.bad { border-color: var(--bad); }
 #adm-in { width: 100%; box-sizing: border-box; }
 
 #rp-table tbody { user-select: none; -webkit-user-select: none; }
+#rp-table tr.rp-gap td { height: 1.2em; padding: 0; background: transparent; border: 0; pointer-events: none; }
 
 .mainrow { gap: 10px; }
 #b-clip { flex: none; }
