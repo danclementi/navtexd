@@ -47,6 +47,8 @@ func (s *Server) recordRoutes(mux *http.ServeMux, tunnel bool) {
 	mux.HandleFunc("GET /api/stations/export", s.viewer(tunnel, s.stationExport))
 	mux.HandleFunc("PUT /api/stations/{id}/keywords", s.admin(tunnel, s.stationKeywords))
 	mux.HandleFunc("PUT /api/glossary", s.admin(tunnel, s.glossarySet))
+	mux.HandleFunc("GET /api/ui-defaults", s.viewer(tunnel, s.uiDefaultsGet))
+	mux.HandleFunc("PUT /api/ui-defaults", s.admin(tunnel, s.uiDefaultsSet))
 	mux.HandleFunc("PUT /api/stations/{id}", s.admin(tunnel, s.stationEdit))
 	mux.HandleFunc("DELETE /api/stations/{id}", s.admin(tunnel, s.stationRemove))
 	mux.HandleFunc("POST /api/stations", s.admin(tunnel, s.stationAdd))

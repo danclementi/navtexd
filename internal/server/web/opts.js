@@ -41,4 +41,19 @@
     box.append(d);
     render();
   };
+  // Defaults for new browsers: the display settings of this browser, offered to every browser that has none of its own.
+  NX.optionsDefaults = (box) => {
+    box.replaceChildren();
+    if (NX.state.role !== "admin") return;
+    const msg = el("span", { class: "small" });
+    const save = el("button", { type: "button", text: "Use this browser's settings" }), clear = el("button", { type: "button", text: "Remove the defaults" });
+    const send = async (prefs, done) => {
+      try { const r = await NX.api("PUT", "/api/ui-defaults", { prefs }); msg.textContent = done(r.n); } catch (e) { msg.textContent = "Not saved: " + e.message; }
+    };
+    save.onclick = () => send(window.NXPrefs.collect(), (n) => `Saved ${n} settings as the defaults.`);
+    clear.onclick = () => send({}, () => "The defaults are removed.");
+    box.append(el("details", {}, el("summary", { text: "Defaults for new browsers" }),
+      el("p", { class: "small", text: "Layouts, column choices, colours and the like are kept by each browser. A browser that has none of its own (a new one, or one whose site data were cleared) starts from the settings saved here, so the viewers see the layout you chose and a cleared browser comes back as it was. The choice of channel, the advanced switch and the Report list are not part of it." }),
+      el("div", { class: "row" }, save, clear, msg)));
+  };
 })();

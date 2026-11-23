@@ -735,6 +735,7 @@
         page.insertBefore(n, page.firstChild);
       }
       if (id === "scheduler") { if (NX.scheduler) NX.scheduler.mount(page); continue; }
+      if (id === "display") { extra.dbox = document.createElement("div"); extra.dbox.id = "opt-defaults"; }
       if (id === "logging") {
         const n = document.createElement("p"); n.className = "small"; n.textContent = "These settings are shared by all channels. Dropping fragments (min_fragment_chars, min_fragment_words and the related settings under Message segmentation) is set separately for each channel, on its Channel tab.";
         page.appendChild(n);
@@ -845,6 +846,7 @@
         }
       }
       if (extra.box && id === "logging") page.appendChild(extra.box);
+      if (extra.dbox && id === "display") page.appendChild(extra.dbox);
     }
     // only the options of the selected input source are shown
     const srcSel = form.querySelector('[data-path="input.source"]');
@@ -869,6 +871,7 @@
     showPage(pageEls.has(optPage) ? optPage : "station");
     updatePending();
     if (NX.optionsExtra && extra.box) NX.optionsExtra(extra.box);
+    if (NX.optionsDefaults && extra.dbox) NX.optionsDefaults(extra.dbox);
   }
   const typed = (f, inp) => (f.kind === "bool" ? inp.checked : f.kind === "int" || f.kind === "float" ? Number(inp.value) : inp.value);
   const valueOf = (inp) => (inp.type === "checkbox" ? String(inp.checked) : inp.value);

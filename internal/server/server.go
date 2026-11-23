@@ -53,6 +53,7 @@ type Server struct {
 	cat    *catalog.Catalog
 	pre    *presets.Store  // the Log filter presets
 	sched  *schedule.Store // the schedule of the Options tab
+	ui     *uiStore        // the display settings that new browsers start from
 	run    *app.Runner
 	hub    *Hub
 	acc    *Access
@@ -82,6 +83,7 @@ func (s *Server) Attach(r *app.Runner, cat *catalog.Catalog) {
 	s.run, s.cat = r, cat
 	s.pre = presets.Open(r.DataDir())
 	s.sched = schedule.Open(r.DataDir())
+	s.ui = openUI(r.DataDir())
 	s.acc = NewAccess(func() config.Server { return r.Config().Server })
 	s.acc.Limiter = &s.logins
 }
