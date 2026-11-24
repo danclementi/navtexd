@@ -95,7 +95,7 @@ td.edit { outline: 1px dashed var(--line); outline-offset: -2px; }
 td.man { font-weight: 600; }
 td input.cell { width: 4em; font: inherit; }
 .kwlist { list-style: none; margin: 6px 0; padding: 0; max-height: 240px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; min-width: 380px; }
-.kwlist li { display: grid; grid-template-columns: minmax(90px, 1fr) minmax(120px, 1.4fr) auto; align-items: center; gap: 8px; padding: 2px 8px; border-bottom: 1px solid var(--line); font: 12px var(--font); }
+.kwlist li { display: grid; grid-template-columns: minmax(90px, 1fr) minmax(120px, 1.4fr) auto auto; align-items: center; gap: 8px; padding: 2px 8px; border-bottom: 1px solid var(--line); font: 12px var(--font); }
 .kwlist li button { padding: 0 8px; }
 .kwlist li input.kwen { font: 12px var(--font); padding: 0 4px; min-width: 0; }
 .kwlist li .kwen { color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -103,6 +103,7 @@ td input.cell { width: 4em; font: inherit; }
 .kwlist li.own { background: color-mix(in srgb, var(--accent) 14%, transparent); border-left: 3px solid var(--accent); } /* yours: not in the table shipped with the program */
 .kwlist li.gone { color: var(--dim); text-decoration: line-through; border-left: 3px solid var(--bad); } /* shipped, and removed by you */
 .kwlist li.gone button { text-decoration: none; }
+.kwlist li.moved { color: var(--dim); font-style: italic; border-left: 3px solid var(--accent); } /* moved to the other list, not saved yet */
 #st-table tbody tr.own td { color: var(--accent); }
 #st-table tbody tr.dead td { color: var(--accent); text-decoration: line-through; opacity: .75; }
 #st-table tbody tr.mod td { background: color-mix(in srgb, var(--accent) 9%, transparent); }

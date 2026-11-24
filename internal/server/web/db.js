@@ -2,7 +2,7 @@
 // Database tab: station list and keyword editor, station table import / export.
 (() => {
   const NX = window.NX, $ = NX.$, el = NX.el, api = NX.api;
-  const D = { stations: [], live: [], byId: new Map(), sel: null, kind: "GID", kw: [], orig: [], ship: [], own: [], extra: false, loaded: false };
+  const D = { stations: [], live: [], byId: new Map(), sel: null, kind: "GID", kw: [], moved: [], orig: [], ship: [], own: [], extra: false, loaded: false };
   const admin = () => NX.state.role === "admin";
 
   // the English meaning of a keyword, as the operator wrote it in the keyword list ("" when there is none)
@@ -82,7 +82,8 @@
   const kind = () => document.querySelector('input[name=kwtype]:checked').value;
   const show = (k) => k.replace(/^ +| +$/g, (m) => "␣".repeat(m.length)); // visible marks for significant spaces
 
-  const isDirty = () => !!D.sel && D.kw.join("\n") !== D.orig.join("\n");
+  const isDirty = () => !!D.sel && (D.kw.join("\n") !== D.orig.join("\n") || D.moved.length > 0);
+  const other = () => (D.kind === "GID" ? "UID" : "GID");
   const kwTitle = () => { const s = D.byId.get(D.sel); return s ? `${s.freq} ${s.b1} ${s.call} ${s.name}` : ""; };
 
   function loadKeywords() {
@@ -95,7 +96,7 @@
     const own = (D.kind === "GID" ? s.own_gid : s.own_uid) || [], del = (D.kind === "GID" ? s.del_gid : s.del_uid) || [];
     D.extra = !!s.own; D.dead = !!s.deleted; D.own = D.extra ? D.orig.slice() : own.slice();
     D.ship = D.extra ? [] : D.orig.filter((k) => !own.includes(k)).concat(del);
-    D.kw = D.orig.slice();
+    D.kw = D.orig.slice(); D.moved = [];
     renderKeywords();
   }
 
@@ -121,13 +122,20 @@
     D.kw.forEach((k, i) => {
       const b = el("button", { text: "✕", title: "Delete this keyword", disabled: !admin() || D.dead });
       b.onclick = () => { if (confirm(`Delete keyword "${k}"?`)) { D.kw.splice(i, 1); renderKeywords(); } };
+      const mv = el("button", { text: D.kind === "GID" ? "\u2192 UID" : "\u2192 GID", title: `Move this keyword to the ${other()} list of the station (takes effect when you confirm the keyword list)`, disabled: !admin() || D.dead });
+      mv.onclick = () => { D.kw.splice(i, 1); D.moved.push(k); renderKeywords(); };
       const cls = !D.orig.includes(k) || (!D.ship.includes(k) && !D.own.includes(k)) ? "new" : D.ship.includes(k) ? "" : "own";
-      ul.append(el("li", { class: cls, title: cls === "own" ? "Yours: not in the table shipped with the program" : cls === "new" ? "Not saved yet" : "" }, el("span", { class: "kwk", text: show(k) }), glossCell(k), b));
+      ul.append(el("li", { class: cls, title: cls === "own" ? "Yours: not in the table shipped with the program" : cls === "new" ? "Not saved yet" : "" }, el("span", { class: "kwk", text: show(k) }), glossCell(k), mv, b));
+    });
+    D.moved.forEach((k) => { // moved to the other list, not saved yet
+      const b = el("button", { text: "\u21b6", title: `Cancel the move: keep it in the ${D.kind} list`, disabled: !admin() || D.dead });
+      b.onclick = () => { D.moved.splice(D.moved.indexOf(k), 1); D.kw.push(k); renderKeywords(); };
+      ul.append(el("li", { class: "moved", title: `Moves to the ${other()} list when you confirm the keyword list` }, el("span", { class: "kwk", text: show(k) }), el("span", { class: "kwen", text: `\u2192 ${other()}, not saved yet` }), el("span"), b));
     });
     D.ship.filter((k) => !D.kw.includes(k)).forEach((k) => { // shipped keywords that are not in the list (removed by you; saved or not)
       const b = el("button", { text: "\u21ba", title: "Put this shipped keyword back", disabled: !admin() || D.dead });
       b.onclick = () => { D.kw.push(k); renderKeywords(); };
-      ul.append(el("li", { class: "gone", title: "Shipped with the program, removed from the list" }, el("span", { class: "kwk", text: show(k) }), glossCell(k), b));
+      ul.append(el("li", { class: "gone", title: "Shipped with the program, removed from the list" }, el("span", { class: "kwk", text: show(k) }), glossCell(k), el("span"), b));
     });
     const n = D.kw.join(",").length;
     const dirty = isDirty();
@@ -179,7 +187,7 @@
     D.kw.push(k); $("kw-new").value = ""; $("kw-msg").textContent = ""; renderKeywords();
   };
   $("kw-new").onkeydown = (e) => { if (e.key === "Enter") $("kw-add").onclick(); };
-  $("kw-revert").onclick = () => { D.kw = D.orig.slice(); renderKeywords(); };
+  $("kw-revert").onclick = () => { D.kw = D.orig.slice(); D.moved = []; renderKeywords(); };
   $("kw-orig").onclick = async () => {
     if (!(await leaveOk())) return;
     const st = D.byId.get(D.sel); if (!st) return;
@@ -190,13 +198,18 @@
     if (!confirm(`Give ${kwTitle()} back as the program ships it?\n\nYour keyword changes (GID and UID) go${st.deleted ? ", and the station is in use again" : ""}.` + more)) return;
     try {
       await api(st.deleted ? "POST" : "PUT", st.deleted ? `/api/stations/${D.sel}/restore` : `/api/stations/${D.sel}`, st.deleted ? undefined : { revert: true });
-      $("kw-msg").textContent = "Back as shipped."; D.orig = D.kw = []; await load(); loadKeywords();
+      $("kw-msg").textContent = "Back as shipped."; D.orig = D.kw = []; D.moved = []; await load(); loadKeywords();
     } catch (e) { $("kw-msg").textContent = "Not changed: " + e.message; }
   };
   async function saveKeywords() {
     try {
+      const st = D.byId.get(D.sel), n = D.moved.length, to = other();
+      if (n) { // the moved keywords join the other list first (a keyword already there is not doubled)
+        const have = (to === "GID" ? st.gid : st.uid).slice();
+        await api("PUT", `/api/stations/${D.sel}/keywords`, { type: to, keywords: have.concat(D.moved.filter((k) => !have.includes(k))) });
+      }
       await api("PUT", `/api/stations/${D.sel}/keywords`, { type: D.kind, keywords: D.kw });
-      D.orig = D.kw.slice(); $("kw-msg").textContent = "Saved."; await load(); return true;
+      D.orig = D.kw.slice(); D.moved = []; $("kw-msg").textContent = n ? `Saved; ${n} moved to ${to}.` : "Saved."; await load(); return true;
     } catch (e) { $("kw-msg").textContent = "Not saved: " + e.message; return false; }
   }
   $("kw-save").onclick = saveKeywords;

@@ -182,7 +182,7 @@ func hit(text, kw string) bool {
 		return false
 	}
 	if kw != strings.TrimSpace(kw) || len(kw) > 3 {
-		return strings.Contains(text, kw)
+		return strings.Contains(text, kw) || fuzzyHit(text, kw)
 	}
 	for i := 0; ; {
 		j := strings.Index(text[i:], kw)
@@ -195,6 +195,52 @@ func hit(text, kw string) bool {
 		}
 		i += j + 1
 	}
+}
+
+// fuzzyMinLen is the shortest keyword that is looked for in text with unreadable characters.
+const fuzzyMinLen = 5
+
+func isMark(b byte) bool { return b == '~' || b == '*' }
+
+// fuzzyHit reports whether keyword kw occurs in text when each unreadable character ('~' or '*') of the text may stand for
+// one letter of the keyword (a character that was damaged) or for none (a character that is not part of the word: a
+// slipped or doubled character), so "OD~SA" is ODESA and "UKRAI~NE" is UKRAINE. Only an upper case keyword of
+// fuzzyMinLen characters or more is looked for that way (a shorter one would match too much), without leading or trailing
+// space (those match whole words), with at most one unreadable character per five letters of it. The match starts and
+// ends with a readable character, and at least one unreadable character is used (an exact match was tried first).
+func fuzzyHit(text, kw string) bool {
+	n := len(kw)
+	if n < fuzzyMinLen || kw[0] == ' ' || kw[n-1] == ' ' || !strings.ContainsAny(text, "~*") {
+		return false
+	}
+	for i := 0; i < n; i++ {
+		if kw[i] < ' ' || kw[i] >= 0x7f || isMark(kw[i]) {
+			return false
+		}
+	}
+	maxMarks := n / 5
+	var rec func(i, j, m int) bool
+	rec = func(i, j, m int) bool {
+		if j == n {
+			return m > 0
+		}
+		if i >= len(text) {
+			return false
+		}
+		if isMark(text[i]) {
+			if m >= maxMarks {
+				return false
+			}
+			return j+1 < n && rec(i+1, j+1, m+1) || rec(i+1, j, m+1) // (a keyword does not end on a damaged character)
+		}
+		return text[i] == kw[j] && rec(i+1, j+1, m)
+	}
+	for i := 0; i < len(text); i++ {
+		if text[i] == kw[0] && rec(i, 0, 0) {
+			return true
+		}
+	}
+	return false
 }
 
 // wholeWord reports whether kw occurs in the text as a word of its own (not inside a longer one).

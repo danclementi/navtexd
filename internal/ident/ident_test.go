@@ -308,3 +308,31 @@ func TestStrictnessChangesTheOutcome(t *testing.T) {
 		t.Errorf("lenient did not name a station that balanced named")
 	}
 }
+
+// A damaged character ('~') may stand for one letter of a keyword or for none: "OD~SA" is ODESA, "UKRAI~NE" is UKRAINE.
+func TestFuzzyHit(t *testing.T) {
+	yes := [][2]string{
+		{" OD~SA~~~-NAVTEX ", "ODESA"}, {" UKRAI~NE COASTAL ", "UKRAINE"}, {" WARNIN~G ", "WARNING"}, {" ODE~SA ", "ODESA"},
+		{" OD*SA ", "ODESA"}, {" SOUTH-~~EAST OF SABLE ISLAND ", "SABLE ISLAND"},
+	}
+	no := [][2]string{
+		{" ODESA ", "ODESAX"},  // nothing to match
+		{" ~DESA ", "ODESA"},   // does not start with a readable character
+		{" ODES~ ", "ODESA"},   // does not end with one
+		{" O~E~A ", "ODESA"},   // two unreadable characters in a keyword of five
+		{" AB~D ", "ABCD"},     // too short for this
+		{" ODE SA ", "ODESA"},  // a blank is not a damaged character
+		{" OD~SA ", " ODESA "}, // keywords that match whole words are not read this way
+		{" ナフ~ ", "ナブケイ"},     // not ASCII
+	}
+	for _, c := range yes {
+		if !hit(c[0], c[1]) {
+			t.Errorf("hit(%q, %q) = false", c[0], c[1])
+		}
+	}
+	for _, c := range no {
+		if hit(c[0], c[1]) {
+			t.Errorf("hit(%q, %q) = true", c[0], c[1])
+		}
+	}
+}

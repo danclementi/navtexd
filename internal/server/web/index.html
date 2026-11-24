@@ -164,7 +164,7 @@
           <label class="check"><input type="radio" name="kwtype" value="UID"> Unique (UID)</label></div>
         <ul id="kw-list" class="kwlist"></ul>
         <div id="kw-legend" class="small">Plain: shipped with the program. <span class="lg own">Blue: yours</span>, added by you. <span class="lg gone">Struck through: shipped, and removed by you</span> (&#x21ba; puts it back).</div>
-        <div class="row"><input id="kw-new" type="text" placeholder="new keyword"><label class="check"><input id="kw-word" type="checkbox"> whole word</label><button id="kw-add">Add</button></div>
+        <div class="row"><input id="kw-new" type="text" placeholder="new keyword" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"><label class="check"><input id="kw-word" type="checkbox"> whole word</label><button id="kw-add">Add</button></div>
         <div class="row"><button id="kw-save">Confirm keyword list</button><button id="kw-revert">Revert</button><button id="kw-orig">Restore original</button><span id="kw-count" class="small"></span></div>
         <div id="kw-msg" class="small"></div>
       </div>
@@ -175,10 +175,10 @@
           <label for="se-freq">kHz</label><select id="se-freq"><option>518</option><option>490</option><option>486</option><option>424</option><option>4209.5</option></select>
           <label for="se-area">NAVAREA</label><input id="se-area" type="number" min="1" max="21">
           <label for="se-b1">B1 letter</label><input id="se-b1" type="text" maxlength="1" size="2">
-          <label for="se-call">Call sign</label><input id="se-call" type="text" maxlength="12" placeholder="___ if none">
-          <label for="se-name">Name</label><input id="se-name" type="text" class="wide">
+          <label for="se-call">Call sign</label><input id="se-call" type="text" autocomplete="off" maxlength="12" placeholder="___ if none">
+          <label for="se-name">Name</label><input id="se-name" type="text" class="wide" autocomplete="off">
           <label for="se-cc">Country code</label><input id="se-cc" type="text" maxlength="4" size="4">
-          <label for="se-country">Country</label><input id="se-country" type="text">
+          <label for="se-country">Country</label><input id="se-country" type="text" autocomplete="off">
           <label for="se-lat">Latitude</label><input id="se-lat" type="text" size="9" placeholder="degrees, north +">
           <label for="se-lon">Longitude</label><input id="se-lon" type="text" size="9" placeholder="degrees, east +">
         </div>
