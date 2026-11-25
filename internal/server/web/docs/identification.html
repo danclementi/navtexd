@@ -44,7 +44,7 @@
 <p><strong>What comes out:</strong> a station (call sign, name and country, plus the distance and bearing from you), the method that named it and its score, or "UNID" with the best candidates and their scores kept for you to decide.</p>
 
 <h3 id="s1-1">1.1 Why frequency and B1 are not enough</h3>
-<p>A NAVTEX header starts <code>ZCZC B1B2B3B4</code>. B1 is the station letter, but each NAVAREA reuses the same letters, so frequency and B1 together name a <em>set</em> of stations, not one. On 518 kHz, B1 = A is used by eight stations:</p>
+<p>A NAVTEX header starts <code>ZCZC B1B2B3B4</code>, with one space after <code>ZCZC</code>. If that space was damaged (<code>ZCZC~NA89</code>) it is skipped and B1 is the next character, provided B1 and B2 are letters; otherwise a damaged character in B1's place is B1 and is taken as not read. B1 is the station letter, but each NAVAREA reuses the same letters, so frequency and B1 together name a <em>set</em> of stations, not one. On 518 kHz, B1 = A is used by eight stations:</p>
 <table>
 <tr><th>NAVAREA</th><th>Call sign</th><th>Station</th><th>Slot (UTC, six per day, four hours apart)</th></tr>
 <tr><td>2</td><td>FRC</td><td>Corsen (Ouessant)</td><td>00:00 &hellip;</td></tr>

@@ -66,3 +66,23 @@ func TestSplitHeaderNonASCII(t *testing.T) {
 		t.Errorf("short: %q %q %q", st, sj, sr)
 	}
 }
+
+// Exactly one space follows ZCZC; when it was damaged (a mark) B1 is the next character, but only if B1 and B2 are letters.
+func TestSplitHeaderDamagedSpace(t *testing.T) {
+	for _, c := range []struct{ in, b1, b2, ser string }{
+		{" NA89 text", "N", "A", "89"},
+		{"~NA89 text", "N", "A", "89"}, // the space was damaged
+		{"~OA~UO", "O", "A", "~U"},
+		{"*RA28U", "R", "A", "28"},
+		{"~A99~", "~", "A", "99"},   // B1 itself is damaged: no shift
+		{"~~A~9T~", "~", "~", "A~"}, // nothing to shift to
+		{" ~A99~", "~", "A", "99"},  // the space is there: B1 is damaged
+		{"NFA69", "N", "F", "A6"},   // the space was lost: B1 is the first character
+		{"~", "~", "", ""},
+	} {
+		b1, b2, ser, _ := SplitHeader(c.in)
+		if b1 != c.b1 || b2 != c.b2 || ser != c.ser {
+			t.Errorf("SplitHeader(%q) = %q %q %q, want %q %q %q", c.in, b1, b2, ser, c.b1, c.b2, c.ser)
+		}
+	}
+}

@@ -24,10 +24,18 @@ type Parser struct {
 
 const maxBuf = 64 << 10
 
+func isUpper(r rune) bool { return r >= 'A' && r <= 'Z' }
+
 // SplitHeader splits the text that follows ZCZC into the B1 station letter, the B2 subject letter, the B3B4 serial
 // number and the rest of the text. Short or damaged headers give empty fields.
 func SplitHeader(raw string) (station, subject, serial, body string) {
-	rs := []rune(strings.TrimLeft(raw, " \t\r\n")) // runes, so that a header with non-ASCII letters is never cut in the middle of one
+	rs := []rune(raw)
+	// Exactly one space follows ZCZC. When it was damaged it shows as a mark ("ZCZC~NA89"): it is not B1, and B1 is the next
+	// character. This is done only when B1 and B2 follow as letters: with the space lost, a mark in B1's place is B1 itself.
+	if len(rs) >= 3 && (rs[0] == '~' || rs[0] == '*') && isUpper(rs[1]) && isUpper(rs[2]) {
+		rs = rs[1:]
+	}
+	rs = []rune(strings.TrimLeft(string(rs), " \t\r\n")) // runes, so that a header with non-ASCII letters is never cut in the middle of one
 	n := len(rs)
 	for i, r := range rs {
 		if i > 4 {
