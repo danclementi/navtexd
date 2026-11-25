@@ -26,14 +26,30 @@ const maxBuf = 64 << 10
 
 func isUpper(r rune) bool { return r >= 'A' && r <= 'Z' }
 
+// headerFit counts how many of the four characters of rs from index o on fit B1 B2 B3 B4: two letters, two digits.
+func headerFit(rs []rune, o int) int {
+	n := 0
+	for i := 0; i < 4 && o+i < len(rs); i++ {
+		r := rs[o+i]
+		if i < 2 && isUpper(r) || i >= 2 && r >= '0' && r <= '9' {
+			n++
+		}
+	}
+	return n
+}
+
 // SplitHeader splits the text that follows ZCZC into the B1 station letter, the B2 subject letter, the B3B4 serial
 // number and the rest of the text. Short or damaged headers give empty fields.
 func SplitHeader(raw string) (station, subject, serial, body string) {
 	rs := []rune(raw)
-	// Exactly one space follows ZCZC. When it was damaged it shows as a mark ("ZCZC~NA89"): it is not B1, and B1 is the next
-	// character. This is done only when B1 and B2 follow as letters: with the space lost, a mark in B1's place is B1 itself.
-	if len(rs) >= 3 && (rs[0] == '~' || rs[0] == '*') && isUpper(rs[1]) && isUpper(rs[2]) {
+	// Exactly one space follows ZCZC, so the first character of raw is never B1, whatever it was received as: when that
+	// space was damaged it shows as a mark ("ZCZC~NA89") or even as a letter ("ZCZCTNA93"). It is dropped when the
+	// characters after it fit the header (B1 B2 letters, B3 B4 digits) better than the characters from the first one on;
+	// with the space really missing, the header fits from the first character and nothing is dropped.
+	if headerFit(rs, 1) >= 3 && headerFit(rs, 1) > headerFit(rs, 0) {
 		rs = rs[1:]
+	} else if len(rs) >= 3 && (rs[0] == '~' || rs[0] == '*') && isUpper(rs[1]) && isUpper(rs[2]) {
+		rs = rs[1:] // (a mark before two letters, with a damaged serial)
 	}
 	rs = []rune(strings.TrimLeft(string(rs), " \t\r\n")) // runes, so that a header with non-ASCII letters is never cut in the middle of one
 	n := len(rs)

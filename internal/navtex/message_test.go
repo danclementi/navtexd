@@ -67,17 +67,21 @@ func TestSplitHeaderNonASCII(t *testing.T) {
 	}
 }
 
-// Exactly one space follows ZCZC; when it was damaged (a mark) B1 is the next character, but only if B1 and B2 are letters.
+// Exactly one space follows ZCZC; when it was damaged (a mark or a letter) B1 is the next character, provided the header
+// fits from there better than from the first character.
 func TestSplitHeaderDamagedSpace(t *testing.T) {
 	for _, c := range []struct{ in, b1, b2, ser string }{
 		{" NA89 text", "N", "A", "89"},
 		{"~NA89 text", "N", "A", "89"}, // the space was damaged
 		{"~OA~UO", "O", "A", "~U"},
 		{"*RA28U", "R", "A", "28"},
-		{"~A99~", "~", "A", "99"},   // B1 itself is damaged: no shift
-		{"~~A~9T~", "~", "~", "A~"}, // nothing to shift to
-		{" ~A99~", "~", "A", "99"},  // the space is there: B1 is damaged
-		{"NFA69", "N", "F", "A6"},   // the space was lost: B1 is the first character
+		{"~A99~", "~", "A", "99"},    // B1 itself is damaged: no shift
+		{"~~A~9T~", "~", "~", "A~"},  // nothing to shift to
+		{" ~A99~", "~", "A", "99"},   // the space is there: B1 is damaged
+		{"NFA69", "F", "A", "69"},    // the space was damaged into a letter (message 6517): B1 is the second character
+		{"TNA93~U~", "N", "A", "93"}, // the same (message 13905)
+		{"VCE06~\nPOC", "C", "E", "06"},
+		{"NA93~U~SEC", "N", "A", "93"}, // the space was lost: the header fits from the first character
 		{"~", "~", "", ""},
 	} {
 		b1, b2, ser, _ := SplitHeader(c.in)
