@@ -260,12 +260,13 @@
   }
 
   let showScale = () => {};
+  let showNotch = () => {};
   // ---- spectrum ----
   // LOG / LIN is chosen separately for the big spectrum and for each small one in the header
   const specPref = (key) => ({ get() { try { return localStorage.getItem(key) === "lin" ? "lin" : "log"; } catch (e) { return "log"; } }, set(v) { try { localStorage.setItem(key, v); } catch (e) { /* no storage */ } } });
   // each channel has its own LOG/LIN choice (kept in this browser); the Spectrum tab sets it and the header spectrum of the channel follows
   const PREF = []; for (let i = 0; i < N; i++) { PREF.push(specPref(i ? "navtex.spec.scale." + i : "navtex.spec.scale")); state.chans[i].scale = PREF[i].get(); }
-  state.drag = null; state.specGeom = null;
+  state.drag = null; state.ndrag = null; state.specGeom = null;
   // axis label of the linear scale (fractions of a full-scale tone): small values in milli / micro units, with just enough decimals for the step between labels
   const linLabel = (v, step) => {
     if (v === 0) return "0";
@@ -352,6 +353,11 @@
     };
     if (s.raw && s.raw.length) trace(s.raw, cssVar("--spec-raw"), 1);
     trace(s.filt, cssVar("--spec-filt"), 1.5);
+    const NW = CH.controls && CH.controls.notch_w > 0 ? CH.controls.notch_w : 0;
+    if (NW && s.notch && s.notch.length === n) {
+      trace(s.notch, cssVar("--spec-notch"), 1.5);
+      if (!mini) { g.font = `11px ${FONT}`; g.fillStyle = cssVar("--spec-notch"); g.textAlign = "left"; g.textBaseline = "bottom"; g.fillText("\u2014 after notch filter", L + 6, T + ph - 32); }
+    }
     if (s.chan && s.chan.length === n) {
       trace(s.chan, cssVar("--spec-chan"), 1.5);
       if (!mini) { g.font = `11px ${FONT}`; g.fillStyle = cssVar("--spec-chan"); g.textAlign = "left"; g.textBaseline = "bottom"; g.fillText("\u2014 after channel filter", L + 6, T + ph - 4); g.fillStyle = cssVar("--spec-filt"); g.fillText("\u2014 input", L + 6, T + ph - 18); }
@@ -368,6 +374,19 @@
       } else if (y < T) {
         g.globalAlpha = 0.7; g.textBaseline = "top";
         g.fillText(lin ? `\u25b2 full-scale tone = 1.0 (signal peak ${below} dB below)` : `\u25b2 full-scale tone ${fsDB.toFixed(0)} dB (signal peak ${below} dB below)`, rx, T + 2); g.globalAlpha = 1;
+      }
+    }
+    V.notX = null;
+    if (NW) { // the notch filter: a band as wide as its stop band, with its centre line
+      const nz = state.ndrag !== null && state.dragCh === ch ? state.ndrag : CH.controls.notch_hz;
+      if (nz + NW / 2 >= d0 && nz - NW / 2 <= d1) {
+        const xa = Math.max(L, X(nz - NW / 2)), xb = Math.min(L + pw, X(nz + NW / 2)), x = Math.round(X(nz)) + .5;
+        g.fillStyle = cssVar("--spec-notch"); g.globalAlpha = 0.16; g.fillRect(xa, T, Math.max(2, xb - xa), ph); g.globalAlpha = 1;
+        if (nz >= d0 && nz <= d1) {
+          V.notX = x;
+          g.strokeStyle = cssVar("--spec-notch"); g.lineWidth = state.role === "admin" ? 2 : 1; g.setLineDash([2, 3]); g.beginPath(); g.moveTo(x, T); g.lineTo(x, T + ph); g.stroke(); g.setLineDash([]); g.lineWidth = 1;
+          if (!mini) { g.fillStyle = cssVar("--spec-notch"); g.textBaseline = "bottom"; const late = x > L + pw - 190; g.textAlign = late ? "right" : "left"; g.fillText("notch " + nz.toFixed(0) + " Hz" + (state.role === "admin" ? "  \u2194" : ""), late ? x - 4 : x + 4, T + ph - 4); }
+        }
       }
     }
     let car = s.carrier;
@@ -403,7 +422,9 @@
       // keep a view range inside the received slice (everyone) or let administrators go beyond it
       const place = (lo, w) => { const S = slice(); if (!isAdmin()) lo = Math.max(S.lo, Math.min(S.hi - w, lo)); return { lo, hi: lo + w }; };
       let pan = null, lastE = null;
+      const nearNotch = (e) => { const r = cv.getBoundingClientRect(); return isAdmin() && V.notX !== null && Math.abs(e.clientX - r.left - V.notX) < 10; };
       cv.addEventListener("pointermove", (e) => {
+        if (state.ndrag !== null) { state.ndrag = posHz(e, true); scheduleSpec(); return; }
         if (state.drag !== null) {
           lastE = e; state.drag = posHz(e, true); // (the graph stays where it is; the marker stops at its edges)
           scheduleSpec(); return;
@@ -414,11 +435,13 @@
           cur().vr = place(pan.lo + df, w); scheduleSpec(); return;
         }
         const r = cv.getBoundingClientRect();
+        if (nearNotch(e)) { cv.style.cursor = "ew-resize"; return; }
         cv.style.cursor = canDrag() && V.carX !== null && Math.abs(e.clientX - r.left - V.carX) < 8 ? "ew-resize" : "grab";
       });
       cv.addEventListener("pointerdown", (e) => {
         const r = cv.getBoundingClientRect();
         if (e.button !== 0 || !V.geom) return;
+        if (nearNotch(e)) { cv.setPointerCapture(e.pointerId); state.dragCh = chOf(); state.ndrag = posHz(e, true); scheduleSpec(); e.preventDefault(); return; }
         if (canDrag() && V.carX !== null && Math.abs(e.clientX - r.left - V.carX) < 10) {
           cv.setPointerCapture(e.pointerId); state.dragCh = chOf(); state.drag = posHz(e, true); lastE = e; scheduleSpec(); e.preventDefault(); return;
         }
@@ -427,6 +450,11 @@
         cv.setPointerCapture(e.pointerId); cv.style.cursor = "grabbing"; e.preventDefault();
       });
       cv.addEventListener("pointerup", (e) => {
+        if (state.ndrag !== null) {
+          const f = Math.round(posHz(e, true) * 10) / 10; state.ndrag = null;
+          control("notchhz", f, state.dragCh);
+          scheduleSpec(); return;
+        }
         if (state.drag !== null) {
           const f = Math.round(posHz(e, true) * 10) / 10; state.drag = null;
           control("carrier", f, state.dragCh); // only the carrier moves: neither the graph nor the receiver window follow
@@ -441,7 +469,7 @@
           scheduleSpec();
         }
       });
-      cv.addEventListener("pointercancel", () => { state.drag = null; pan = null; scheduleSpec(); });
+      cv.addEventListener("pointercancel", () => { state.drag = null; state.ndrag = null; pan = null; scheduleSpec(); });
       cv.addEventListener("wheel", (e) => {
         if (!V.geom) return;
         e.preventDefault();
@@ -463,6 +491,16 @@
     showScale = () => btns.forEach((x) => x.classList.toggle("on", x.dataset.sc === state.chans[state.sel].scale));
     btns.forEach((bt) => { bt.onclick = () => { state.chans[state.sel].scale = bt.dataset.sc; PREF[state.sel].set(bt.dataset.sc); showScale(); scheduleSpec(); }; });
     showScale();
+    // notch filter: on/off and stop-band width (administrators); the marker in the graph is dragged to place it
+    const nOn = $("notch-on"), nW = $("notch-w");
+    showNotch = () => {
+      const c = state.chans[state.sel].controls, on = !!(c && c.notch_w > 0), adm = state.role === "admin";
+      $("spec-notch").hidden = !adm && !on;
+      nOn.classList.toggle("on", on); nOn.disabled = !adm; nW.disabled = !adm || !on; nW.hidden = !on;
+      if (on && Number(nW.value) !== c.notch_w) { if (![...nW.options].some((o) => Number(o.value) === c.notch_w)) nW.add(new Option(c.notch_w + " Hz", c.notch_w)); nW.value = String(c.notch_w); }
+    };
+    nOn.onclick = () => { const c = state.chans[state.sel].controls; control("notch", !(c && c.notch_w > 0)); };
+    nW.onchange = () => control("notchwidth", Number(nW.value));
   })();
   let specPending = false;
   function scheduleSpec() { if (!specPending) { specPending = true; requestAnimationFrame(() => { specPending = false; drawSpectrum(); }); } }
@@ -477,7 +515,7 @@
   }
   // a compact spectrum frame (see compact.go): rebuild the usual spectrum message from it
   async function expandSpec(m) {
-    const d = await inflateB64(m.d), i = m.rcv || 0, len = m.n + (m.m || 0);
+    const d = await inflateB64(m.d), i = m.rcv || 0, len = m.n + (m.m || 0) + (m.p || 0);
     if (d.length !== len) return null;
     let q = specPrev[i];
     if (m.k || !q || q.length !== len) {
@@ -487,7 +525,8 @@
       for (let k = 0; k < len; k++) q[k] = q[k] + d[k]; // an Int8Array wraps like the server's bytes
     }
     const s = { start: m.start, step: m.step, carrier: m.carrier, fs: m.fs, rcv: i, filt: Array.from(q.subarray(0, m.n), (v) => v * 10) };
-    if (m.m) s.chan = Array.from(q.subarray(m.n), (v) => (v === -128 ? -3000 : v * 10));
+    if (m.m) s.chan = Array.from(q.subarray(m.n, m.n + m.m), (v) => (v === -128 ? -3000 : v * 10));
+    if (m.p) s.notch = Array.from(q.subarray(m.n + (m.m || 0)), (v) => (v === -128 ? -3000 : v * 10));
     return s;
   }
   function srvMsg(text) { $("srvmsg-text").textContent = text; $("srvmsg").hidden = !text; }
@@ -539,7 +578,7 @@
     on("controls", (c) => {
       const i = rc(c), was = state.chans[i].controls;
       state.chans[i].controls = c;
-      if (i === state.sel) showControls(c);
+      if (i === state.sel) { showControls(c); showNotch(); }
       showChan(i); refreshInput(i);
       if (i === state.sel && !c.enabled) selectChan(0); // the selected channel was switched off
       if (!was || was.enabled !== c.enabled) renderLines();
@@ -595,7 +634,7 @@
     if (n.meters) showMeters(n.meters);
     drawText(); renderLines();
     for (let i = 0; i < N; i++) { showChan(i); showLeds(i); showInfo(i); }
-    showInprog(); showScale();
+    showInprog(); showScale(); showNotch();
     fire("channel", state.sel);
   }
   function selectChan(i) {

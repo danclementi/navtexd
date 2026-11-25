@@ -3,7 +3,7 @@
   --bg: #f4f5f7; --panel: #ffffff; --ink: #1c2330; --dim: #667085; --line: #d0d5dd;
   --accent: #2456c5; --good: #1f9d55; --warn: #d9a300; --bad: #d64545;
   --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --spec-bg: #0f1722; --spec-grid: #263447; --spec-filt: #59d68c; --spec-raw: #4b78b8; --spec-chan: #ffb347; --spec-car: #ff6b6b; --spec-ink: #9fb0c6;
+  --spec-bg: #0f1722; --spec-grid: #263447; --spec-filt: #59d68c; --spec-raw: #4b78b8; --spec-chan: #ffb347; --spec-car: #ff6b6b; --spec-notch: #c79bff; --spec-ink: #9fb0c6;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -170,6 +170,11 @@ label.check.dim { opacity: .45; }
 .seg button:first-child { border-radius: 4px 0 0 4px; } .seg button:last-child { border-radius: 0 4px 4px 0; border-left: 0; }
 .specwrap.multi > .seg { top: 36px; }
 .seg button.on { background: var(--spec-grid); color: #fff; }
+.seg.nt { top: auto; bottom: 26px; gap: 4px; align-items: center; }
+.specwrap.multi > .seg.nt { top: auto; }
+.seg.nt button { border-radius: 4px; border: 1px solid var(--spec-grid); }
+.seg.nt button:last-child { border-left: 1px solid var(--spec-grid); }
+.seg.nt select { font: 11px var(--font); background: var(--spec-bg); color: var(--spec-ink); border: 1px solid var(--spec-grid); border-radius: 4px; padding: 1px 2px; }
 
 #sc2-canvas { width: 100%; height: 520px; display: block; border-radius: 6px; background: var(--spec-bg); }
 

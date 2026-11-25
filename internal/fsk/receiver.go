@@ -44,9 +44,13 @@ type F0Change struct {
 // Feed it the DDC output; it returns soft symbols.
 type Receiver struct {
 	cfg     ReceiverConfig
+	notch   *Notch // manual band-stop for an interfering carrier, before everything else; off by default
 	blanker *Blanker
 	demod   *Demod
 	search  *CarrierSearch
+
+	// OnNotched, if set, is given every block of the signal after the notch filter (only while the notch is on).
+	OnNotched func(x []complex128)
 
 	win        []complex128 // recent blanked samples for the carrier search
 	haveCarr   bool
@@ -67,6 +71,7 @@ type Receiver struct {
 func NewReceiver(cfg ReceiverConfig) *Receiver {
 	return &Receiver{
 		cfg:     cfg,
+		notch:   NewNotch(cfg.Fs),
 		blanker: NewBlanker(cfg.Fs, cfg.BlankK),
 		demod:   NewDemod(cfg.Params, 0),
 		search:  NewCarrierSearch(cfg.Fs, cfg.ShiftHz, cfg.SearchHz),
@@ -139,12 +144,32 @@ func (r *Receiver) setF0(f0 float64, search bool) {
 
 // Process consumes DDC output and returns soft symbols (valid until the next call).
 func (r *Receiver) Process(in []complex128) []Symbol {
-	return r.run(r.blanker.Process(in), false)
+	return r.run(r.blanker.Process(r.filterNotch(in)), false)
 }
 
 // Flush ends the stream and releases the remaining symbols.
 func (r *Receiver) Flush() []Symbol {
+	if d := r.notch.Delay(); d > 0 { // the notch holds back its last d samples: push them out
+		r.blanker.Process(r.filterNotch(make([]complex128, d)))
+	}
 	return r.run(r.blanker.Flush(), true)
+}
+
+// SetNotch places the notch filter on an interfering carrier: hz is its frequency from the centre of the receiver
+// window (the DDC output), width the stop-band width in Hz (0 = off, no filtering and no delay). It applies from the
+// next samples on; switching it on or off or changing its width shifts the signal in time by the filter delay,
+// which the symbol timing tracker takes up again within a second.
+func (r *Receiver) SetNotch(hz, width float64) { r.notch.Set(hz, width) }
+
+// Notch returns the notch filter (its parameters and delay).
+func (r *Receiver) Notch() *Notch { return r.notch }
+
+func (r *Receiver) filterNotch(in []complex128) []complex128 {
+	out := r.notch.Process(in)
+	if r.notch.On() && r.OnNotched != nil {
+		r.OnNotched(out)
+	}
+	return out
 }
 
 func (r *Receiver) run(xb []complex128, flush bool) []Symbol {

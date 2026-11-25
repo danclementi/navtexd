@@ -9,8 +9,12 @@ import (
 // 20 Hz smoothing, then a comb S(f0-shift/2)+S(f0+shift/2) scanned over +/-Search Hz (the reference's estimate_carrier).
 type CarrierSearch struct {
 	Fs, Shift, Search float64
-	NFFT              int
-	win               []float64
+	// SumScore selects the plain sum of the two tone levels as the comb score (the reference's choice). Off (the
+	// default) scores a position by the weaker of the two, so both tones must be present: one strong carrier cannot
+	// outscore a real mark/space pair just by being strong.
+	SumScore bool
+	NFFT     int
+	win      []float64
 }
 
 func NewCarrierSearch(fs, shift, search float64) *CarrierSearch {
@@ -83,16 +87,41 @@ func (c *CarrierSearch) EstimateRef(x []complex128, ref float64) (f0, contrast, 
 		i := int(p)
 		return Ps[i] + (p-float64(i))*(Ps[i+1]-Ps[i])
 	}
-	var scores []float64
+	// The position is chosen by the combined score (the weaker tone). Whether the result is believed is judged as it
+	// always was, on the sum of the two tone levels at the best position against the median over all positions, so a
+	// weak signal is accepted as soon as before. One more check keeps a lone strong carrier from being believed: the
+	// weaker-tone score at the chosen position must also stand out from its own median (pure noise reaches about 1.4).
+	var sums, mins []float64
 	best, bestF := math.Inf(-1), 0.0
+	maxSum := math.Inf(-1)
 	for g := -c.Search; g <= c.Search+1e-9; g += 0.5 {
-		s := at(g-c.Shift/2) + at(g+c.Shift/2)
-		scores = append(scores, s)
-		if s > best {
+		a, b := at(g-c.Shift/2), at(g+c.Shift/2)
+		sums = append(sums, a+b)
+		mins = append(mins, c.score(a, b))
+		maxSum = math.Max(maxSum, a+b)
+		if s := c.score(a, b); s > best {
 			best, bestF = s, g
 		}
 	}
-	sort.Float64s(scores)
-	med := scores[len(scores)/2]
-	return bestF, best / (med + 1e-30), at(ref-c.Shift/2) + at(ref+c.Shift/2), best
+	sort.Float64s(sums)
+	sort.Float64s(mins)
+	contrast = maxSum / (sums[len(sums)/2] + 1e-30)
+	if !c.SumScore {
+		if pc := best / (mins[len(mins)/2] + 1e-30); pc < MinPairContrast {
+			contrast = math.Min(contrast, pc)
+		}
+	}
+	return bestF, contrast, c.score(at(ref-c.Shift/2), at(ref+c.Shift/2)), best
+}
+
+// MinPairContrast is the least contrast the weaker-tone score of the chosen carrier position must have over the median
+// of that score for the search result to be accepted.
+const MinPairContrast = 1.8
+
+// score combines the smoothed power at the mark and space positions of one candidate carrier.
+func (c *CarrierSearch) score(a, b float64) float64 {
+	if c.SumScore {
+		return a + b
+	}
+	return math.Min(a, b)
 }

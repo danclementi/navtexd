@@ -113,6 +113,24 @@ func TestAPIRolesSettingsAndControls(t *testing.T) {
 	if code, _ = do(t, admin, "POST", "/api/control/carrier", map[string]any{"value": 20}, nil); code != 400 {
 		t.Errorf("bad carrier: %d", code)
 	}
+	if code, _ = do(t, admin, "POST", "/api/control/notchwidth", map[string]any{"value": 3}, nil); code != 400 {
+		t.Errorf("bad notch width: %d", code)
+	}
+	if code, _ = do(t, admin, "POST", "/api/control/notchhz", map[string]any{"value": 20}, nil); code != 400 {
+		t.Errorf("bad notch position: %d", code)
+	}
+	if code, _ = do(t, admin, "POST", "/api/control/notch", map[string]any{"value": true}, nil); code != 200 {
+		t.Errorf("notch on: %d", code)
+	}
+	if tu := r.Config().Tuning(); tu.NotchWidthHz != 40 {
+		t.Errorf("notch on gives width %v, want 40", tu.NotchWidthHz)
+	}
+	if code, _ = do(t, admin, "POST", "/api/control/notchwidth", map[string]any{"value": 20}, nil); code != 200 || r.Config().Tuning().NotchWidthHz != 20 {
+		t.Errorf("notch width: %d %v", code, r.Config().Tuning().NotchWidthHz)
+	}
+	if code, _ = do(t, admin, "POST", "/api/control/notch", map[string]any{"value": false}, nil); code != 200 || r.Config().Tuning().NotchWidthHz != 0 {
+		t.Errorf("notch off: %d %v", code, r.Config().Tuning().NotchWidthHz)
+	}
 	if code, b := do(t, admin, "PUT", "/api/settings", map[string]any{"changes": map[string]any{"operator.comment": "loop antenna", "decoder.lock_words": 3}}, nil); code != 200 {
 		t.Errorf("settings put: %d %v", code, b)
 	}

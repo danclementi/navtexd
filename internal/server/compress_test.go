@@ -90,7 +90,7 @@ func decode(t *testing.T, e event, prev []int8) (m compactMsg, q []int8) {
 	}
 	b, _ := base64.StdEncoding.DecodeString(m.D)
 	raw, err := io.ReadAll(flate.NewReader(bytes.NewReader(b)))
-	if err != nil || len(raw) != m.N+m.M {
+	if err != nil || len(raw) != m.N+m.M+m.P {
 		t.Fatal(err, len(raw))
 	}
 	q = make([]int8, len(raw))
@@ -153,4 +153,24 @@ func absI(x int) int {
 		return -x
 	}
 	return x
+}
+
+// The notch trace follows the channel trace in the compact frame.
+func TestCompactNotchTrace(t *testing.T) {
+	var st specState
+	f, c, n := make([]int16, 20), make([]int16, 20), make([]int16, 20)
+	for i := range f {
+		f[i], c[i], n[i] = int16(-100-i), int16(-200-i), int16(-300-i*10)
+	}
+	e, ok := st.encode(spectrumMsg{Start: 1, Step: 2, Filt: f, Chan: c, Notch: n})
+	if !ok {
+		t.Fatal("encode failed")
+	}
+	m, q := decode(t, e, nil)
+	if m.N != 20 || m.M != 20 || m.P != 20 || len(q) != 60 {
+		t.Fatalf("n=%d m=%d p=%d len=%d", m.N, m.M, m.P, len(q))
+	}
+	if q[40+3] != quant(n[3]) || q[20+3] != quant(c[3]) {
+		t.Errorf("trace order wrong: %d %d", q[43], q[23])
+	}
 }

@@ -531,6 +531,20 @@ func (r *Runner) SetCarrier(ch int, hz float64) error {
 	return err
 }
 
+// SetNotch sets the notch filter of channel ch: hz is its frequency on the spectrum's axis, width its stop-band width
+// (0 = off). The values are applied to the running channel at once.
+func (r *Runner) SetNotch(ch int, hz, width float64) error {
+	_, err := r.Modify(func(c *config.Config) error {
+		c.EditChannel(ch, func(d *config.Config) {
+			t := d.Tuning()
+			t.NotchHz, t.NotchWidthHz = math.Round(hz*10)/10, width
+			d.SetTuning(t)
+		})
+		return nil
+	})
+	return err
+}
+
 // CarrierRange is the range of carrier positions (Hz on the spectrum's axis) that a channel accepts, from its running
 // input: real audio 300 Hz to 300 Hz below Nyquist; I/Q the same margin from the band edges as the channel itself.
 func (r *Runner) CarrierRange(ch int) (lo, hi float64) {

@@ -26,6 +26,7 @@ import (
 	"navtex/internal/catalog"
 	"navtex/internal/config"
 	"navtex/internal/engine"
+	"navtex/internal/fsk"
 	"navtex/internal/presets"
 	"navtex/internal/schedule"
 	"navtex/internal/sitor"
@@ -117,9 +118,10 @@ type spectrumMsg struct {
 	Carrier float64 `json:"carrier"`
 	Filt    []int16 `json:"filt"`
 	Raw     []int16 `json:"raw,omitempty"`
-	Chan    []int16 `json:"chan,omitempty"` // after the channel filter; -3000 = no data
-	FS      float64 `json:"fs"`             // level of a full-scale tone, dB (same units as the spectrum)
-	Rcv     int     `json:"rcv,omitempty"`  // decoding channel (0 = the first)
+	Chan    []int16 `json:"chan,omitempty"`  // after the channel filter; -3000 = no data
+	Notch   []int16 `json:"notch,omitempty"` // the receiver window after the notch filter (only while it is on); -3000 = no data
+	FS      float64 `json:"fs"`              // level of a full-scale tone, dB (same units as the spectrum)
+	Rcv     int     `json:"rcv,omitempty"`   // decoding channel (0 = the first)
 }
 
 type sunMsg struct {
@@ -134,6 +136,8 @@ type controlsMsg struct {
 	UoS      bool    `json:"uos"`
 	Autotune bool    `json:"autotune"`
 	Carrier  float64 `json:"carrier"`
+	NotchHz  float64 `json:"notch_hz"` // notch filter position on the spectrum axis (meaningful while NotchW > 0)
+	NotchW   float64 `json:"notch_w"`  // notch stop-band width, Hz (0 = off)
 	Comment  string  `json:"comment"`
 	Source   string  `json:"source"`
 	LineQ    bool    `json:"lineq"`  // show the quality figure on text lines
@@ -186,7 +190,7 @@ func (s *Server) controls(rcv int, admin bool) controlsMsg {
 	c := full.ForChannel(rcv)
 	pol, _ := c.Decoder.Polarity.MarshalText()
 	m := controlsMsg{Channel: c.Channel.FrequencyHz / 1000, Polarity: string(pol), UoS: c.Decoder.UnshiftOnSpace, Autotune: c.Autotune(),
-		Carrier: c.ManualCarrierHz(), Comment: c.Operator.Comment, Source: c.Input.Source, LineQ: c.Logging.LineQuality,
+		Carrier: c.ManualCarrierHz(), NotchHz: c.Tuning().NotchHz, NotchW: c.Tuning().NotchWidthHz, Comment: c.Operator.Comment, Source: c.Input.Source, LineQ: c.Logging.LineQuality,
 		Rcv: rcv, Enabled: full.ChannelEnabled(rcv), Name: strings.TrimSpace(c.Channel.Name), Label: full.Label(rcv), ChanNote: c.Channel.Comment}
 	if admin {
 		m.Device = c.Input.Device.Name
@@ -278,7 +282,11 @@ func (s *Server) Hooks() app.Hooks {
 				if sp.Channel != nil {
 					ch = dB(sp.Channel)
 				}
-				s.hub.Publish("spectrum", spectrumMsg{sp.StartHz, sp.StepHz, sp.CarrierHz, dB(sp.Filtered), raw, ch, round(sp.FullScaleDB, 1), f.Rcv}, true, false)
+				var nt []int16
+				if sp.Notched != nil {
+					nt = dB(sp.Notched)
+				}
+				s.hub.Publish("spectrum", spectrumMsg{sp.StartHz, sp.StepHz, sp.CarrierHz, dB(sp.Filtered), raw, ch, nt, round(sp.FullScaleDB, 1), f.Rcv}, true, false)
 			}
 		},
 		Text: func(rcv int, text string, t time.Time) {
@@ -963,6 +971,47 @@ func (s *Server) control(w http.ResponseWriter, r *http.Request, id Identity) {
 			} else {
 				err = s.run.SetCarrier(ch, f)
 			}
+		}
+	case "notch", "notchhz", "notchwidth": // the notch filter: on/off, position, width
+		t := s.run.Config().ForChannel(ch).Tuning()
+		hz, w := t.NotchHz, t.NotchWidthHz
+		win, haveWin := s.run.WindowCenter(ch)
+		switch name {
+		case "notch":
+			var on bool
+			if on, err = asBool(); err == nil {
+				if !on {
+					w = 0
+				} else {
+					w = 40 // switched on: at the nominal carrier position, 40 Hz wide
+					if haveWin {
+						hz = win
+					}
+				}
+			}
+		case "notchhz":
+			var f float64
+			if f, err = asFloat(); err == nil {
+				if lo, hi := s.run.CarrierRange(ch); f < lo || f > hi {
+					err = fmt.Errorf("the notch must be between %.0f and %.0f Hz for this input", lo, hi)
+				} else if haveWin && math.Abs(f-win) > carrierReachHz {
+					err = fmt.Errorf("the notch can be at most %.0f Hz from the center of the receiver window (%.0f Hz)", carrierReachHz, win)
+				}
+				hz = f
+			}
+		case "notchwidth":
+			var f float64
+			if f, err = asFloat(); err == nil {
+				if f != 0 && (f < fsk.NotchMinWidthHz || f > fsk.NotchMaxWidthHz) {
+					err = fmt.Errorf("the notch width must be 0 (off) or between %.0f and %.0f Hz", fsk.NotchMinWidthHz, fsk.NotchMaxWidthHz)
+				} else if f > 0 && hz == 0 && haveWin {
+					hz = win
+				}
+				w = f
+			}
+		}
+		if err == nil {
+			err = s.run.SetNotch(ch, hz, w)
 		}
 	case "view", "viewreset": // center the displayed spectrum slice elsewhere, or back on the receiver window
 		var f float64

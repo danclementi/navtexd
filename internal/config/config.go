@@ -244,6 +244,8 @@ type DeviceInput struct {
 	LoBelowHz       float64 `json:"lo_below_hz" unit:"Hz" doc:"How far below the channel frequency the receiver's dial (LO) frequency (real audio) or the centre frequency (I/Q) is, i.e. where the carrier is expected in the audio. A negative value puts the LO above the channel. The LO follows the channel frequency"`
 	Autotune        bool    `json:"autotune" doc:"Find and follow the carrier automatically. Off: the carrier stays at manual_carrier_hz"`
 	ManualCarrierHz float64 `json:"manual_carrier_hz" unit:"Hz" doc:"Frequency of the carrier (centre between mark and space) in this input's audio / baseband, used when autotune is off (the carrier marker in the spectrum can be dragged to set it)"`
+	NotchHz         float64 `json:"notch_hz" unit:"Hz" doc:"Frequency of the notch filter in this input's audio / baseband: a narrow band-stop for an interfering carrier near the signal, placed in front of the carrier search and the demodulator (the notch marker in the spectrum can be dragged to set it)"`
+	NotchWidthHz    float64 `json:"notch_width_hz" unit:"Hz" doc:"Stop-band width of the notch filter, 5 to 200 Hz (at least 40 dB down across the whole width); 0 = notch off. The narrower it is, the longer the filter and the delay it adds (about 0.26 s at 10 Hz, 0.07 s at 40 Hz)"`
 }
 
 // HPSDRInput: an OpenHPSDR radio on the network (Protocol 1 or 2), receive only.
@@ -256,6 +258,8 @@ type HPSDRInput struct {
 	LoBelowHz       float64 `json:"lo_below_hz" unit:"Hz" doc:"How far below the channel frequency the radio is tuned (its LO), i.e. where the carrier is expected in the baseband. A few kHz keeps the carrier away from the radio's DC spur. A negative value puts the LO above the channel. The LO follows the channel frequency"`
 	Autotune        bool    `json:"autotune" doc:"Find and follow the carrier automatically. Off: the carrier stays at manual_carrier_hz"`
 	ManualCarrierHz float64 `json:"manual_carrier_hz" unit:"Hz" doc:"Frequency of the carrier in the radio's baseband (channel frequency minus LO), used when autotune is off (the carrier marker in the spectrum can be dragged to set it)"`
+	NotchHz         float64 `json:"notch_hz" unit:"Hz" doc:"Frequency of the notch filter in this input's audio / baseband: a narrow band-stop for an interfering carrier near the signal, placed in front of the carrier search and the demodulator (the notch marker in the spectrum can be dragged to set it)"`
+	NotchWidthHz    float64 `json:"notch_width_hz" unit:"Hz" doc:"Stop-band width of the notch filter, 5 to 200 Hz (at least 40 dB down across the whole width); 0 = notch off. The narrower it is, the longer the filter and the delay it adds (about 0.26 s at 10 Hz, 0.07 s at 40 Hz)"`
 }
 
 // SDRconnectInput: an SDRplay RSP, through SDRconnect's WebSocket API (SDRconnect runs on this or another computer).
@@ -269,6 +273,8 @@ type SDRconnectInput struct {
 	LoBelowHz       float64 `json:"lo_below_hz" unit:"Hz" doc:"How far below the channel frequency the receiver is tuned (its LO), i.e. where the carrier is expected in the baseband. A few kHz keeps the carrier away from the receiver's DC spur. A negative value puts the LO above the channel. The LO follows the channel frequency"`
 	Autotune        bool    `json:"autotune" doc:"Find and follow the carrier automatically. Off: the carrier stays at manual_carrier_hz"`
 	ManualCarrierHz float64 `json:"manual_carrier_hz" unit:"Hz" doc:"Frequency of the carrier in the receiver's baseband (channel frequency minus LO), used when autotune is off (the carrier marker in the spectrum can be dragged to set it)"`
+	NotchHz         float64 `json:"notch_hz" unit:"Hz" doc:"Frequency of the notch filter in this input's audio / baseband: a narrow band-stop for an interfering carrier near the signal, placed in front of the carrier search and the demodulator (the notch marker in the spectrum can be dragged to set it)"`
+	NotchWidthHz    float64 `json:"notch_width_hz" unit:"Hz" doc:"Stop-band width of the notch filter, 5 to 200 Hz (at least 40 dB down across the whole width); 0 = notch off. The narrower it is, the longer the filter and the delay it adds (about 0.26 s at 10 Hz, 0.07 s at 40 Hz)"`
 }
 
 // SpyServerInput: an Airspy HF+ Discovery (or Airspy One, RTL-SDR) through Airspy's SpyServer program, which runs on this or
@@ -280,6 +286,8 @@ type SpyServerInput struct {
 	LoBelowHz       float64 `json:"lo_below_hz" unit:"Hz" doc:"How far below the channel frequency the I/Q stream is centred, i.e. where the carrier is expected in the baseband. A few kHz keeps the carrier away from the receiver's DC spur. A negative value puts the centre above the channel. The centre follows the channel frequency"`
 	Autotune        bool    `json:"autotune" doc:"Find and follow the carrier automatically. Off: the carrier stays at manual_carrier_hz"`
 	ManualCarrierHz float64 `json:"manual_carrier_hz" unit:"Hz" doc:"Frequency of the carrier in the receiver's baseband (channel frequency minus centre), used when autotune is off (the carrier marker in the spectrum can be dragged to set it)"`
+	NotchHz         float64 `json:"notch_hz" unit:"Hz" doc:"Frequency of the notch filter in this input's audio / baseband: a narrow band-stop for an interfering carrier near the signal, placed in front of the carrier search and the demodulator (the notch marker in the spectrum can be dragged to set it)"`
+	NotchWidthHz    float64 `json:"notch_width_hz" unit:"Hz" doc:"Stop-band width of the notch filter, 5 to 200 Hz (at least 40 dB down across the whole width); 0 = notch off. The narrower it is, the longer the filter and the delay it adds (about 0.26 s at 10 Hz, 0.07 s at 40 Hz)"`
 }
 
 // StdinInput: raw PCM piped into the program.
@@ -292,6 +300,8 @@ type StdinInput struct {
 	StartUTC        string  `json:"start_utc" doc:"Time of the first sample, UTC, yyyy-mm-dd hh:mm:ss. Empty = use the system clock"`
 	Autotune        bool    `json:"autotune" doc:"Find and follow the carrier automatically. Off: the carrier stays at manual_carrier_hz"`
 	ManualCarrierHz float64 `json:"manual_carrier_hz" unit:"Hz" doc:"Frequency of the carrier in the stream's audio / baseband, used when autotune is off"`
+	NotchHz         float64 `json:"notch_hz" unit:"Hz" doc:"Frequency of the notch filter in this input's audio / baseband: a narrow band-stop for an interfering carrier near the signal, placed in front of the carrier search and the demodulator (the notch marker in the spectrum can be dragged to set it)"`
+	NotchWidthHz    float64 `json:"notch_width_hz" unit:"Hz" doc:"Stop-band width of the notch filter, 5 to 200 Hz (at least 40 dB down across the whole width); 0 = notch off. The narrower it is, the longer the filter and the delay it adds (about 0.26 s at 10 Hz, 0.07 s at 40 Hz)"`
 }
 
 // FileInput: a WAV recording.
@@ -303,15 +313,19 @@ type FileInput struct {
 	StartUTC        string  `json:"start_utc" doc:"Time of the first sample, UTC, yyyy-mm-dd hh:mm:ss. Empty = infer from the file name (taken as this computer's local time) or the file's modification time"`
 	Autotune        bool    `json:"autotune" doc:"Find and follow the carrier automatically. Off: the carrier stays at manual_carrier_hz"`
 	ManualCarrierHz float64 `json:"manual_carrier_hz" unit:"Hz" doc:"Frequency of the carrier in the recording's audio / baseband, used when autotune is off"`
+	NotchHz         float64 `json:"notch_hz" unit:"Hz" doc:"Frequency of the notch filter in this input's audio / baseband: a narrow band-stop for an interfering carrier near the signal, placed in front of the carrier search and the demodulator (the notch marker in the spectrum can be dragged to set it)"`
+	NotchWidthHz    float64 `json:"notch_width_hz" unit:"Hz" doc:"Stop-band width of the notch filter, 5 to 200 Hz (at least 40 dB down across the whole width); 0 = notch off. The narrower it is, the longer the filter and the delay it adds (about 0.26 s at 10 Hz, 0.07 s at 40 Hz)"`
 }
 
-// Tuning is the part of a source's options that says where the carrier is: the same three values for every kind of
-// source, kept separately for each.
+// Tuning is the part of a source's options that says where the carrier is (and where the notch filter that keeps an
+// interfering carrier away from it sits): the same values for every kind of source, kept separately for each.
 type Tuning struct {
 	CentreHz        float64 // file: absolute centre / dial frequency of the recording (0 = from its name)
 	LoBelowHz       float64 // live sources: the LO (centre) this far below the channel frequency
 	Autotune        bool
 	ManualCarrierHz float64
+	NotchHz         float64
+	NotchWidthHz    float64
 }
 
 // Tuning returns the carrier-related options of the selected source.
@@ -319,22 +333,22 @@ func (c Config) Tuning() Tuning {
 	switch c.Input.Source {
 	case "hpsdr":
 		h := c.Input.HPSDR
-		return Tuning{LoBelowHz: h.LoBelowHz, Autotune: h.Autotune, ManualCarrierHz: h.ManualCarrierHz}
+		return Tuning{LoBelowHz: h.LoBelowHz, Autotune: h.Autotune, ManualCarrierHz: h.ManualCarrierHz, NotchHz: h.NotchHz, NotchWidthHz: h.NotchWidthHz}
 	case "sdrconnect":
 		h := c.Input.SDRconnect
-		return Tuning{LoBelowHz: h.LoBelowHz, Autotune: h.Autotune, ManualCarrierHz: h.ManualCarrierHz}
+		return Tuning{LoBelowHz: h.LoBelowHz, Autotune: h.Autotune, ManualCarrierHz: h.ManualCarrierHz, NotchHz: h.NotchHz, NotchWidthHz: h.NotchWidthHz}
 	case "spyserver":
 		h := c.Input.SpyServer
-		return Tuning{LoBelowHz: h.LoBelowHz, Autotune: h.Autotune, ManualCarrierHz: h.ManualCarrierHz}
+		return Tuning{LoBelowHz: h.LoBelowHz, Autotune: h.Autotune, ManualCarrierHz: h.ManualCarrierHz, NotchHz: h.NotchHz, NotchWidthHz: h.NotchWidthHz}
 	case "stdin":
 		h := c.Input.Stdin
-		return Tuning{LoBelowHz: h.LoBelowHz, Autotune: h.Autotune, ManualCarrierHz: h.ManualCarrierHz}
+		return Tuning{LoBelowHz: h.LoBelowHz, Autotune: h.Autotune, ManualCarrierHz: h.ManualCarrierHz, NotchHz: h.NotchHz, NotchWidthHz: h.NotchWidthHz}
 	case "file":
 		h := c.Input.File
-		return Tuning{CentreHz: h.CentreHz, Autotune: h.Autotune, ManualCarrierHz: h.ManualCarrierHz}
+		return Tuning{CentreHz: h.CentreHz, Autotune: h.Autotune, ManualCarrierHz: h.ManualCarrierHz, NotchHz: h.NotchHz, NotchWidthHz: h.NotchWidthHz}
 	}
 	h := c.Input.Device
-	return Tuning{LoBelowHz: h.LoBelowHz, Autotune: h.Autotune, ManualCarrierHz: h.ManualCarrierHz}
+	return Tuning{LoBelowHz: h.LoBelowHz, Autotune: h.Autotune, ManualCarrierHz: h.ManualCarrierHz, NotchHz: h.NotchHz, NotchWidthHz: h.NotchWidthHz}
 }
 
 // SetTuning stores the carrier-related options for the selected source.
@@ -342,16 +356,22 @@ func (c *Config) SetTuning(t Tuning) {
 	switch c.Input.Source {
 	case "hpsdr":
 		c.Input.HPSDR.LoBelowHz, c.Input.HPSDR.Autotune, c.Input.HPSDR.ManualCarrierHz = t.LoBelowHz, t.Autotune, t.ManualCarrierHz
+		c.Input.HPSDR.NotchHz, c.Input.HPSDR.NotchWidthHz = t.NotchHz, t.NotchWidthHz
 	case "sdrconnect":
 		c.Input.SDRconnect.LoBelowHz, c.Input.SDRconnect.Autotune, c.Input.SDRconnect.ManualCarrierHz = t.LoBelowHz, t.Autotune, t.ManualCarrierHz
+		c.Input.SDRconnect.NotchHz, c.Input.SDRconnect.NotchWidthHz = t.NotchHz, t.NotchWidthHz
 	case "spyserver":
 		c.Input.SpyServer.LoBelowHz, c.Input.SpyServer.Autotune, c.Input.SpyServer.ManualCarrierHz = t.LoBelowHz, t.Autotune, t.ManualCarrierHz
+		c.Input.SpyServer.NotchHz, c.Input.SpyServer.NotchWidthHz = t.NotchHz, t.NotchWidthHz
 	case "stdin":
 		c.Input.Stdin.LoBelowHz, c.Input.Stdin.Autotune, c.Input.Stdin.ManualCarrierHz = t.LoBelowHz, t.Autotune, t.ManualCarrierHz
+		c.Input.Stdin.NotchHz, c.Input.Stdin.NotchWidthHz = t.NotchHz, t.NotchWidthHz
 	case "file":
 		c.Input.File.CentreHz, c.Input.File.Autotune, c.Input.File.ManualCarrierHz = t.CentreHz, t.Autotune, t.ManualCarrierHz
+		c.Input.File.NotchHz, c.Input.File.NotchWidthHz = t.NotchHz, t.NotchWidthHz
 	default:
 		c.Input.Device.LoBelowHz, c.Input.Device.Autotune, c.Input.Device.ManualCarrierHz = t.LoBelowHz, t.Autotune, t.ManualCarrierHz
+		c.Input.Device.NotchHz, c.Input.Device.NotchWidthHz = t.NotchHz, t.NotchWidthHz
 	}
 }
 
@@ -888,7 +908,7 @@ const HPSDRCarrierHz = 3000.0
 // liveFields lists the options (paths, or prefixes ending in ".") that can be applied to a running channel; see
 // RestartNeeded. The tests check that this list and RestartNeeded agree for every option.
 var liveFields = []string{
-	"operator.", "identify.", "logging.", "compare.", "clips.all_channels", "autocorrect.", "meters.", "segment.", "channel.name", "channel.comment", "decoder.", "input.device.autotune", "input.device.manual_carrier_hz", "input.hpsdr.autotune",
+	"operator.", "identify.", "logging.", "compare.", "clips.all_channels", "autocorrect.", "meters.", "segment.", "channel.name", "channel.comment", "decoder.", "input.device.autotune", "input.device.manual_carrier_hz", "input.device.notch_hz", "input.device.notch_width_hz", "input.hpsdr.notch_hz", "input.hpsdr.notch_width_hz", "input.sdrconnect.notch_hz", "input.sdrconnect.notch_width_hz", "input.spyserver.notch_hz", "input.spyserver.notch_width_hz", "input.stdin.notch_hz", "input.stdin.notch_width_hz", "input.file.notch_hz", "input.file.notch_width_hz", "input.hpsdr.autotune",
 	"input.hpsdr.manual_carrier_hz", "input.sdrconnect.autotune", "input.sdrconnect.manual_carrier_hz", "input.spyserver.autotune", "input.spyserver.manual_carrier_hz", "channel.view_offset_hz", "input.stdin.autotune", "input.stdin.manual_carrier_hz", "input.file.autotune", "input.file.manual_carrier_hz",
 	"receiver.demod.presence_db", "receiver.demod.presence_offset_hz", "receiver.demod.timing_gain",
 	"receiver.demod.timing_confidence", "receiver.demod.timing_lost_blocks",
@@ -956,7 +976,7 @@ func restartNeededSingle(a, b Config) bool {
 		c.Identify = Identify{}
 		// only the selected source's options matter, and of those the carrier options are live
 		t := c.Tuning()
-		t.Autotune, t.ManualCarrierHz = false, 0
+		t.Autotune, t.ManualCarrierHz, t.NotchHz, t.NotchWidthHz = false, 0, 0, 0
 		c.SetTuning(t)
 		in := &c.Input
 		keep := *in

@@ -39,6 +39,7 @@ type Spectrum struct {
 	StartHz, StepHz float64
 	Filtered, Raw   []float32
 	Channel         []float32 // same grid: the signal after the channel filter, chanOff (-300) where it has no data; nil if off
+	Notched         []float32 // same grid: the receiver window after the notch filter, chanOff where it has no data; nil while the notch is off
 	CarrierHz       float64
 	FullScaleDB     float64 // level of a full-scale tone in the units of the spectrum
 }
@@ -138,6 +139,7 @@ type Engine struct {
 
 	spec *specState
 	chs  *chanSpec // spectrum after the channel filter
+	nts  *chanSpec // spectrum after the notch filter (receiver window, carrier not removed)
 }
 
 // New creates an engine for a source with the given sample rate, centre frequency and kind.
@@ -195,6 +197,9 @@ func New(fs, centreHz float64, kind iq.Kind, cfg config.Config, h Handlers) (*En
 	e.lastText = -1e9
 	e.spec = newSpec(fs, kind, e.viewCentre(cfg.Channel.ViewOffset), cfg.Meters)
 	e.chs = newChanSpec(e.front.OutputRate(), e.spec.step, e.spec.n, cfg.Meters.SpectrumSmooth)
+	e.nts = newChanSpec(e.front.OutputRate(), e.spec.step, e.spec.n, cfg.Meters.SpectrumSmooth)
+	e.rx.OnNotched = func(x []complex128) { e.nts.feed(x) }
+	e.applyNotch()
 	if !cfg.Autotune() {
 		manual := cfg.ManualCarrierHz()
 		if math.Abs(manual-shift) > CarrierReachHz { // a stale value (e.g. the default of 1000 Hz for a channel whose carrier is elsewhere in the stream)
@@ -297,6 +302,23 @@ func (e *Engine) SetCarrierAudioHz(hz float64) {
 	e.status(fmt.Sprintf("carrier set to %.1f Hz", hz))
 }
 
+// applyNotch gives the receiver the notch of the current tuning: where it sits on the input axis is converted to
+// an offset from the receiver window's centre. A notch outside the window (a stale value) is left off.
+func (e *Engine) applyNotch() {
+	t := e.cfg.Tuning()
+	off := t.NotchHz - e.shift
+	if t.NotchWidthHz <= 0 || math.Abs(off) > CarrierReachHz {
+		e.rx.SetNotch(0, 0)
+		return
+	}
+	e.rx.SetNotch(off, t.NotchWidthHz)
+}
+
+// NotchDelayS is the delay in seconds that the notch filter adds to the signal now (0 when it is off).
+func (e *Engine) NotchDelayS() float64 {
+	return float64(e.rx.Notch().Delay()) / e.front.OutputRate()
+}
+
 // SetPolarity forces or releases the mark/space polarity.
 func (e *Engine) SetPolarity(p sitor.Polarity) {
 	e.cfg.Decoder.Polarity = p
@@ -345,6 +367,14 @@ func (e *Engine) Reconfigure(cfg config.Config) {
 		e.SetCarrierAudioHz(cfg.ManualCarrierHz())
 	}
 	e.cfg.SetTuning(cfg.Tuning())
+	if nt, ot := cfg.Tuning(), old.Tuning(); nt.NotchHz != ot.NotchHz || nt.NotchWidthHz != ot.NotchWidthHz {
+		e.applyNotch()
+		if hz, w := e.rx.Notch().Params(); w > 0 {
+			e.status(fmt.Sprintf("notch at %.1f Hz, %.0f Hz wide (delay %.0f ms)", hz+e.shift, w, 1000*e.NotchDelayS()))
+		} else {
+			e.status("notch off")
+		}
+	}
 	// meters
 	m, om := cfg.Meters, old.Meters
 	e.cfg.Meters = m
@@ -356,9 +386,11 @@ func (e *Engine) Reconfigure(cfg config.Config) {
 	if m.SpectrumMaxHz != om.SpectrumMaxHz || m.SpectrumFFT != om.SpectrumFFT || m.RateHz != om.RateHz {
 		e.spec = newSpec(e.fs, e.kind, e.ViewHz(), m)
 		e.chs = newChanSpec(e.front.OutputRate(), e.spec.step, e.spec.n, m.SpectrumSmooth)
+		e.nts = newChanSpec(e.front.OutputRate(), e.spec.step, e.spec.n, m.SpectrumSmooth)
 	} else {
 		e.spec.alpha = m.SpectrumSmooth
 		e.chs.alpha = m.SpectrumSmooth
+		e.nts.alpha = m.SpectrumSmooth
 	}
 }
 
@@ -581,6 +613,12 @@ func (e *Engine) emitMeters() {
 			ch := make([]float32, len(sp.Filtered))
 			if e.chs.frame(ch, sp.StartHz, sp.StepHz, e.shift+f0) {
 				sp.Channel = ch
+			}
+		}
+		if e.rx.Notch().On() {
+			nt := make([]float32, len(sp.Filtered))
+			if e.nts.frame(nt, sp.StartHz, sp.StepHz, e.shift) {
+				sp.Notched = nt
 			}
 		}
 		m.Spectrum = sp

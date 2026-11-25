@@ -10,7 +10,7 @@ import (
 
 // ---- compact spectrum frames ----
 // Viewers (who are usually far away) get the spectrum as event "spectrum2" instead of "spectrum": 1 dB steps in 8 bits,
-// only the filtered and channel traces, each frame as the change from the previous one (a full frame every KeyEvery
+// only the filtered, channel and notch traces, each frame as the change from the previous one (a full frame every KeyEvery
 // frames and whenever the client missed one), deflated and sent as base64. That is about a tenth of the JSON frame.
 // The browser asks for it with ?z=1 when it has DecompressionStream.
 
@@ -21,7 +21,7 @@ const (
 )
 
 type specState struct {
-	prev []int8 // the last frame sent (n filtered + m channel values)
+	prev []int8 // the last frame sent (n filtered + m channel + p notch values)
 	n    int    // frames since the last full frame
 }
 
@@ -33,6 +33,7 @@ type compactMsg struct {
 	FS      float64 `json:"fs"`
 	N       int     `json:"n"`           // filtered values
 	M       int     `json:"m,omitempty"` // channel values
+	P       int     `json:"p,omitempty"` // notch-filter values (after the channel values)
 	Key     int     `json:"k,omitempty"` // 1 = a full frame, else the change from the previous one
 	D       string  `json:"d"`
 }
@@ -47,11 +48,14 @@ func quant(tenths int16) int8 {
 
 // encode makes the compact event for one client and remembers what it sent.
 func (st *specState) encode(sm spectrumMsg) (event, bool) {
-	q := make([]int8, 0, len(sm.Filt)+len(sm.Chan))
+	q := make([]int8, 0, len(sm.Filt)+len(sm.Chan)+len(sm.Notch))
 	for _, v := range sm.Filt {
 		q = append(q, quant(v))
 	}
 	for _, v := range sm.Chan {
+		q = append(q, quant(v))
+	}
+	for _, v := range sm.Notch {
 		q = append(q, quant(v))
 	}
 	key := st.prev == nil || len(st.prev) != len(q) || st.n >= keyEvery-1
@@ -73,7 +77,7 @@ func (st *specState) encode(sm spectrumMsg) (event, bool) {
 	zw, _ := flate.NewWriter(&buf, flate.BestCompression)
 	zw.Write(raw)
 	zw.Close()
-	m := compactMsg{Rcv: sm.Rcv, Start: sm.Start, Step: sm.Step, Carrier: sm.Carrier, FS: sm.FS, N: len(sm.Filt), M: len(sm.Chan),
+	m := compactMsg{Rcv: sm.Rcv, Start: sm.Start, Step: sm.Step, Carrier: sm.Carrier, FS: sm.FS, N: len(sm.Filt), M: len(sm.Chan), P: len(sm.Notch),
 		D: base64.StdEncoding.EncodeToString(buf.Bytes())}
 	if key {
 		m.Key = 1
