@@ -64,7 +64,7 @@ func TestSegmentsRoundTrip(t *testing.T) {
 	if err := r.Close(); err != nil {
 		t.Fatal(err)
 	}
-	files, _ := filepath.Glob(filepath.Join(dir, "rec_*_518000Hz.wav"))
+	files, _ := filepath.Glob(filepath.Join(dir, "rec_*_ch1_518000Hz.wav"))
 	if len(files) != 3 {
 		t.Fatalf("%d files, want 3: %v", len(files), files)
 	}
@@ -195,5 +195,27 @@ func TestSidecarIsJSON(t *testing.T) {
 	var m clip.Meta
 	if err := json.Unmarshal(b, &m); err != nil || m.ChannelHz != 490000 || strings.Join(strings.Fields(string(m.Settings)), "") != `{"a":1}` || m.Seconds != 1 {
 		t.Errorf("%v %+v", err, m)
+	}
+}
+
+// Two channels on the same frequency (two receivers) record into different files.
+func TestSameFrequencyTwoChannels(t *testing.T) {
+	dir := t.TempDir()
+	var rs []*Recorder
+	for ch := 1; ch <= 2; ch++ {
+		r, err := Open(Config{Dir: dir, Rate: 4000, ChannelHz: 518000, Channel: ch, SegmentS: 3600})
+		if err != nil {
+			t.Fatal(err)
+		}
+		rs = append(rs, r)
+	}
+	x := make([]complex128, 4000)
+	for _, r := range rs {
+		r.Write(x, time.Now())
+		r.Close()
+	}
+	files, _ := filepath.Glob(filepath.Join(dir, "rec_*.wav"))
+	if len(files) != 2 {
+		t.Fatalf("files: %v", files)
 	}
 }

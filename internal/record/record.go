@@ -96,9 +96,10 @@ func Open(cfg Config) (*Recorder, error) {
 	return r, nil
 }
 
-// Name is the base file name (without extension) of a segment starting at t.
-func Name(t time.Time, channelHz float64) string {
-	return fmt.Sprintf("rec_%s_%.0fHz", t.UTC().Format("20060102T150405Z"), channelHz)
+// Name is the base file name (without extension) of a segment starting at t. The channel number is in it because two
+// channels can be on the same frequency (two receivers, two antennas).
+func Name(t time.Time, channel int, channelHz float64) string {
+	return fmt.Sprintf("rec_%s_ch%d_%.0fHz", t.UTC().Format("20060102T150405Z"), channel, channelHz)
 }
 
 // Write appends a block of baseband samples; now is the wall-clock time of the end of the block. After an error (disk
@@ -170,7 +171,7 @@ func (r *Recorder) checkDisk(segBytes int64) error {
 
 // prune deletes the oldest segments of this channel until the total, with one more segment, fits MaxBytes.
 func (r *Recorder) prune(segBytes int64) {
-	files, _ := filepath.Glob(filepath.Join(r.cfg.Dir, fmt.Sprintf("rec_*_%.0fHz.wav", r.cfg.ChannelHz)))
+	files, _ := filepath.Glob(filepath.Join(r.cfg.Dir, fmt.Sprintf("rec_*_ch%d_%.0fHz.wav", r.cfg.Channel, r.cfg.ChannelHz)))
 	sort.Strings(files) // the names sort by time
 	sizes := make([]int64, len(files))
 	var sum int64
@@ -195,7 +196,7 @@ func (r *Recorder) openSegment(start time.Time) error {
 	if err := r.checkDisk(segBytes); err != nil {
 		return err
 	}
-	base := Name(start, r.cfg.ChannelHz)
+	base := Name(start, r.cfg.Channel, r.cfg.ChannelHz)
 	path := filepath.Join(r.cfg.Dir, base+".wav")
 	f, err := os.Create(path)
 	if err != nil {

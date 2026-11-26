@@ -67,7 +67,7 @@ func TestRecordingFollowsTheSetting(t *testing.T) {
 	}
 	cfg.Record.Enabled = false
 	e.Reconfigure(cfg)
-	files, _ := filepath.Glob(filepath.Join(dir, "recordings", "rec_*_518000Hz.wav"))
+	files, _ := filepath.Glob(filepath.Join(dir, "recordings", "rec_*_ch1_518000Hz.wav"))
 	if len(files) != 1 {
 		t.Fatalf("files: %v", files)
 	}
