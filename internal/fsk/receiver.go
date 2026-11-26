@@ -159,7 +159,10 @@ func (r *Receiver) Flush() []Symbol {
 // window (the DDC output), width the stop-band width in Hz (0 = off, no filtering and no delay). It applies from the
 // next samples on; switching it on or off or changing its width shifts the signal in time by the filter delay,
 // which the symbol timing tracker takes up again within a second.
-func (r *Receiver) SetNotch(hz, width float64) { r.notch.Set(hz, width) }
+func (r *Receiver) SetNotch(hz, width float64) {
+	r.notch.Set(hz, width)
+	r.demod.SetToneTiming(r.notch.On()) // the notch bends the transitions the timing is normally read from
+}
 
 // Notch returns the notch filter (its parameters and delay).
 func (r *Receiver) Notch() *Notch { return r.notch }

@@ -33,6 +33,14 @@ type Symbol struct {
 	Center float64 // symbol centre as a sample index of the demodulator's filtered stream (for the scope)
 }
 
+// Tone-band timing: its two filters pass 70 Hz either side of the mark and the space tone; toneTimingCal is the
+// offset (in symbols) between the symbol timing read from the energy in these bands and the one read from the
+// discriminator around the carrier, measured on real signals.
+const (
+	toneCutoffHz  = 70.0
+	toneTimingCal = 0.0225
+)
+
 // arm is a mixer followed by the narrow low-pass.
 type arm struct {
 	mix *ddc.Mixer
@@ -65,6 +73,9 @@ type Demod struct {
 	p                Params
 	sps, blkLen      float64
 	main, hi, lo     *arm
+	mk, sp           *arm    // tone-band filters at the mark and space frequencies (the timing metric while toneTiming is on)
+	toneShift        float64 // samples to add to the timing read from the tone bands: filter delays and the metric's own offset
+	toneTiming       bool
 	f0               float64
 	n                int64 // samples consumed
 	prev             complex128
@@ -102,6 +113,10 @@ func NewDemod(p Params, f0 float64) *Demod {
 	d.main = newArm(p.Fs, f0, taps)
 	d.hi = newArm(p.Fs, f0+p.PresentOff, taps)
 	d.lo = newArm(p.Fs, f0-p.PresentOff, taps)
+	tt := ddc.DesignLowpass(p.Fs, toneCutoffHz, 100, 50)
+	d.mk = newArm(p.Fs, f0+p.ShiftHz/2, tt)
+	d.sp = newArm(p.Fs, f0-p.ShiftHz/2, tt)
+	d.toneShift = float64((len(taps)-1)/2-(len(tt)-1)/2) + toneTimingCal*d.sps
 	d.edgeEnd = int64(math.RoundToEven(d.blkLen))
 	return d
 }
@@ -139,7 +154,18 @@ func (d *Demod) SetF0(f0 float64) {
 	d.main.mix.SetShift(d.p.Fs, f0)
 	d.hi.mix.SetShift(d.p.Fs, f0+d.p.PresentOff)
 	d.lo.mix.SetShift(d.p.Fs, f0-d.p.PresentOff)
+	d.mk.mix.SetShift(d.p.Fs, f0+d.p.ShiftHz/2)
+	d.sp.mix.SetShift(d.p.Fs, f0-d.p.ShiftHz/2)
 }
+
+// SetToneTiming chooses where the symbol timing is read from. Off (the default), it comes from the discriminator
+// of the signal around the carrier. On, it comes from the energy in the mark and space bands alone. A notch filter
+// between the tones changes the shape of the transitions the discriminator sees, which moves the timing it finds by
+// up to half a symbol; the tone bands are hardly touched by it. The Receiver switches this on while its notch is on.
+func (d *Demod) SetToneTiming(on bool) { d.toneTiming = on }
+
+// ToneTiming reports whether the symbol timing is read from the tone bands.
+func (d *Demod) ToneTiming() bool { return d.toneTiming }
 
 func clip(x, lim float64) float64 { return math.Max(-lim, math.Min(lim, x)) }
 
@@ -150,6 +176,8 @@ func (d *Demod) Process(in []complex128) []Symbol {
 	y := d.main.process(in)
 	a := d.hi.process(in)
 	b := d.lo.process(in)
+	mm := d.mk.process(in) // always running, so that its history is right when the timing switches to it
+	ss := d.sp.process(in)
 	if d.KeepNarrowOutput {
 		d.Narrow = append(d.Narrow, y...)
 	}
@@ -172,6 +200,12 @@ func (d *Demod) Process(in []complex128) []Symbol {
 		f := cmplx.Phase(z) * fs / (2 * math.Pi)
 		fn := clip(f/(d.p.ShiftHz/2), 1.5)
 		u := cmplx.Abs(z) * fn * fn
+		if d.toneTiming {
+			// the weight of the difference between the tone energies: it dips to zero where one tone gives way to the other
+			pm := real(mm[i])*real(mm[i]) + imag(mm[i])*imag(mm[i])
+			ps := real(ss[i])*real(ss[i]) + imag(ss[i])*imag(ss[i])
+			u = (pm - ps) * (pm - ps) / (pm + ps + 1e-12)
+		}
 		ph := -2 * math.Pi * math.Mod(float64(d.n), d.sps) / d.sps
 		d.zc += complex(u*math.Cos(ph), u*math.Sin(ph))
 		d.su += u
@@ -189,6 +223,9 @@ func (d *Demod) endBlock() {
 	p := d.p
 	conf := cmplx.Abs(d.zc) / (d.su + 1e-12)
 	x := -cmplx.Phase(d.zc) / (2 * math.Pi) * d.sps
+	if d.toneTiming {
+		x += d.toneShift
+	}
 	tau := x - d.sps*math.Floor(x/d.sps)
 	present := 10*math.Log10((d.pin+1e-20)/(d.pref+1e-20)) >= p.PresentDB
 	if conf >= p.ConfThr && present {
