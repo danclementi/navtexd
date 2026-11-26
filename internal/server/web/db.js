@@ -234,10 +234,13 @@
   function formState() {
     const s = D.byId.get(D.sel), a = admin();
     KEYF.forEach((k) => { F[k].disabled = !(a && D.adding); });
-    // the fields of a station shipped with the program are the program's: only the fields of a station of your own can be changed
-    ["name", "cc", "country", "lat", "lon", "t0", "t1", "t2", "t3", "t4", "t5"].forEach((k) => { F[k].disabled = !a || !(D.adding || (s && s.own)); });
+    // the fields of a station shipped with the program are the program's: only its name can be changed (and its keywords); the other
+    // fields of a station of your own can be changed too
+    ["cc", "country", "lat", "lon", "t0", "t1", "t2", "t3", "t4", "t5"].forEach((k) => { F[k].disabled = !a || !(D.adding || (s && s.own)); });
+    F.name.disabled = !a || !(D.adding || (s && (s.own || !s.deleted)));
+    F.name.title = s && s.renamed ? `Your name for this station; shipped as: ${s.ship_name}` : s && !s.own ? "A station shipped with the program: its name can be changed; type the shipped name to go back to it" : "";
     $("se-save").textContent = D.adding ? "Add station" : "Save station";
-    $("se-save").disabled = !a || !(D.adding || (s && s.own && formDirty()));
+    $("se-save").disabled = !a || !(D.adding || (s && (s.own || !s.deleted) && formDirty()));
     $("se-remove").disabled = !a || D.adding || !s || s.deleted;
     $("se-new").disabled = !a || D.adding;
     $("se-cancel").hidden = !D.adding;

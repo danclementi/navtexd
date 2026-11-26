@@ -30,8 +30,9 @@ import (
 const UserFileName = "navtexd_user.json"
 
 // Overlay is the content of navtexd_user.json. What the operator may change is limited: the keywords of the stations shipped with
-// the program (add, remove), whether a shipped station is in use (a deleted one stays in the list, struck through, and is not
-// used), and stations of the operator's own. Everything else about a shipped station (name, country, position, times) is the
+// the program (add, remove), the name of a shipped station (shown in the lists; it is no part of the station's key and plays no
+// part in the identification), whether a shipped station is in use (a deleted one stays in the list, struck through, and is not
+// used), and stations of the operator's own. Everything else about a shipped station (country, position, times) is the
 // program's, the same for every installation; a file that changes it from outside is not believed.
 type Overlay struct {
 	Version  int           `json:"version"`
@@ -44,7 +45,8 @@ type Overlay struct {
 // StationEdit is what the operator changed in the keywords of one shipped station (named by its key, see StationKeys).
 type StationEdit struct {
 	Key    string   `json:"key"`
-	Name   string   `json:"name,omitempty"` // (for the reader of the file)
+	Name   string   `json:"name,omitempty"`   // (for the reader of the file)
+	Rename string   `json:"rename,omitempty"` // the operator's name for the station, in place of the shipped one
 	AddGID []string `json:"add_gid,omitempty"`
 	DelGID []string `json:"del_gid,omitempty"`
 	AddUID []string `json:"add_uid,omitempty"`
@@ -52,23 +54,25 @@ type StationEdit struct {
 }
 
 func (e StationEdit) empty() bool {
-	return len(e.AddGID)+len(e.DelGID)+len(e.AddUID)+len(e.DelUID) == 0
+	return len(e.AddGID)+len(e.DelGID)+len(e.AddUID)+len(e.DelUID) == 0 && e.Rename == ""
 }
 
 // Origin says, for a station of the table, what of it is the operator's (the editor shows it).
 type Origin struct {
-	Own     bool     `json:"own,omitempty"`     // a station of the operator's own
-	Deleted bool     `json:"deleted,omitempty"` // a shipped station that the operator deleted: not used
-	OwnGID  []string `json:"own_gid,omitempty"` // keywords the operator added to a shipped station
-	OwnUID  []string `json:"own_uid,omitempty"`
-	DelGID  []string `json:"del_gid,omitempty"` // shipped keywords the operator removed
-	DelUID  []string `json:"del_uid,omitempty"`
+	Own      bool     `json:"own,omitempty"`     // a station of the operator's own
+	Deleted  bool     `json:"deleted,omitempty"` // a shipped station that the operator deleted: not used
+	OwnGID   []string `json:"own_gid,omitempty"` // keywords the operator added to a shipped station
+	OwnUID   []string `json:"own_uid,omitempty"`
+	DelGID   []string `json:"del_gid,omitempty"` // shipped keywords the operator removed
+	DelUID   []string `json:"del_uid,omitempty"`
+	Renamed  bool     `json:"renamed,omitempty"`   // a shipped station that the operator gave another name
+	ShipName string   `json:"ship_name,omitempty"` // (then) the name it is shipped with
 }
 
 // Edits counts the differences from the shipped table of a station (0: it is as shipped).
 func (o Origin) Edits() int {
 	n := len(o.OwnGID) + len(o.OwnUID) + len(o.DelGID) + len(o.DelUID)
-	if o.Own || o.Deleted {
+	if o.Own || o.Deleted || o.Renamed {
 		n++
 	}
 	return n
@@ -76,7 +80,7 @@ func (o Origin) Edits() int {
 
 // Modified says that a shipped station that is in use has other keywords than it is shipped with.
 func (o Origin) Modified() bool {
-	return !o.Own && !o.Deleted && len(o.OwnGID)+len(o.OwnUID)+len(o.DelGID)+len(o.DelUID) > 0
+	return !o.Own && !o.Deleted && (o.Renamed || len(o.OwnGID)+len(o.OwnUID)+len(o.DelGID)+len(o.DelUID) > 0)
 }
 
 var shippedCache struct {
@@ -125,6 +129,12 @@ func sumOf(b []byte) string { h := sha256.Sum256(b); return hex.EncodeToString(h
 func fixedSame(a, b stations.Station) bool {
 	return a.NavArea == b.NavArea && a.FreqKHz == b.FreqKHz && a.ID == b.ID && a.Callsign == b.Callsign && a.Name == b.Name &&
 		a.CountryCode == b.CountryCode && a.Country == b.Country && a.Lat == b.Lat && a.Lon == b.Lon && a.Times == b.Times
+}
+
+// sameButName says whether two stations agree in every field but the keywords and the name.
+func sameButName(a, b stations.Station) bool {
+	a.Name = b.Name
+	return fixedSame(a, b)
 }
 
 // rowText writes the fields of a station before its keywords (15 fields, '#' between).
@@ -249,8 +259,22 @@ func derive(user *stations.Table, first bool, prev Overlay) (Overlay, []string) 
 	seen := make([]bool, len(skeys))
 	var own []stations.Station
 	var notes []string
+	// stations of the same frequency, NAVAREA, B1 letter and call sign are told apart by their names (see StationKeys); a file whose
+	// names were changed still matches them by their order
+	group := map[string][]int{}
+	for j, s := range ship.Stations {
+		group[key(s)] = append(group[key(s)], j)
+	}
+	nth := map[string]int{}
 	for i, u := range user.Stations {
 		j, ok := byKey[ukeys[i]]
+		n := nth[key(u)]
+		nth[key(u)]++
+		if !ok {
+			if g := group[key(u)]; len(g) > 1 && n < len(g) && !seen[g[n]] && sameButName(ship.Stations[g[n]], u) {
+				j, ok = g[n], true
+			}
+		}
 		if ok && prevHidden[skeys[j]] && !fixedSame(ship.Stations[j], u) {
 			ok = false // (the operator's own station, with the key of one that was deleted)
 		}
@@ -260,10 +284,13 @@ func derive(user *stations.Table, first bool, prev Overlay) (Overlay, []string) 
 		}
 		seen[j] = true
 		s := ship.Stations[j]
-		if !first && !fixedSame(s, u) {
-			notes = append(notes, fmt.Sprintf("the file changes more than the keywords of %s; only the keywords are taken", Label(s)))
+		if !first && !sameButName(s, u) {
+			notes = append(notes, fmt.Sprintf("the file changes more than the keywords and the name of %s; only those are taken", Label(s)))
 		}
 		e := StationEdit{Key: skeys[j], Name: strings.TrimSpace(s.Callsign + " " + s.Name)}
+		if nm := strings.TrimSpace(u.Name); !first && nm != "" && nm != s.Name { // (a table of an earlier version may have the shipped names of that version)
+			e.Rename = nm
+		}
 		e.AddGID, e.DelGID = diffList(s.GID, u.GID)
 		e.AddUID, e.DelUID = diffList(s.UID, u.UID)
 		if first {
@@ -326,6 +353,9 @@ func build(ov Overlay) built {
 		if e, ok := edit[skeys[i]]; ok {
 			s.GID = applyList(s.GID, e.AddGID, e.DelGID)
 			s.UID = applyList(s.UID, e.AddUID, e.DelUID)
+			if e.Rename != "" {
+				s.Name = e.Rename
+			}
 		}
 		b.tab.Stations = append(b.tab.Stations, s)
 		b.dead = append(b.dead, hidden[skeys[i]])
@@ -362,7 +392,7 @@ func origins(ov Overlay) []Origin {
 	var out []Origin
 	for i := range ship.Stations {
 		e := edit[skeys[i]]
-		out = append(out, Origin{Deleted: hidden[skeys[i]], OwnGID: e.AddGID, OwnUID: e.AddUID, DelGID: e.DelGID, DelUID: e.DelUID})
+		out = append(out, Origin{Deleted: hidden[skeys[i]], OwnGID: e.AddGID, OwnUID: e.AddUID, DelGID: e.DelGID, DelUID: e.DelUID, Renamed: e.Rename != "", ShipName: map[bool]string{true: ship.Stations[i].Name}[e.Rename != ""]})
 	}
 	for range ov.Extra {
 		out = append(out, Origin{Own: true})
@@ -624,8 +654,8 @@ func (c *Catalog) setKeywordsLocked(id int, kind string, clean []string) error {
 	return c.commit(ov)
 }
 
-// SetStation changes the fields of a station of the operator's own (not the keys: frequency, NAVAREA, B1, call sign). The
-// fields of a shipped station are the program's and are not changed.
+// SetStation changes the fields of a station of the operator's own (not the keys: frequency, NAVAREA, B1, call sign). Of a shipped
+// station only the name can be changed; the other fields are the program's.
 func (c *Catalog) SetStation(id int, f StationFields) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -633,8 +663,34 @@ func (c *Catalog) SetStation(id int, f StationFields) error {
 		return fmt.Errorf("no station %d", id)
 	}
 	n := c.ownIndex(id - 1)
-	if n < 0 {
-		return errors.New("the fields of a station shipped with the program cannot be changed; only its keywords")
+	if n < 0 { // a shipped station: its name can be changed, and its keywords; the rest is the program's
+		i := id - 1
+		if c.dead[i] {
+			return errors.New("the station is deleted: restore it first")
+		}
+		cur := c.tab.Stations[i]
+		if f.CountryCode != cur.CountryCode || f.Country != cur.Country || f.Lat != cur.Lat || f.Lon != cur.Lon || f.Times != cur.Times {
+			return errors.New("of a station shipped with the program only the name can be changed (and its keywords)")
+		}
+		if err := f.Validate(); err != nil {
+			return err
+		}
+		ship, skeys := shipped()
+		var shipName string
+		for j, k := range skeys {
+			if k == c.keys[i] {
+				shipName = ship.Stations[j].Name
+			}
+		}
+		ov := c.ov.clone()
+		e := ov.edit(c.keys[i], strings.TrimSpace(cur.Callsign+" "+shipName))
+		if nm := strings.TrimSpace(f.Name); nm == shipName {
+			e.Rename = ""
+		} else {
+			e.Rename = nm
+		}
+		ov.tidy()
+		return c.commit(ov)
 	}
 	if err := f.Validate(); err != nil {
 		return err

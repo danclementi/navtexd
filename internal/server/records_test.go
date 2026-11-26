@@ -113,6 +113,27 @@ func TestRecordsAndStations(t *testing.T) {
 	if st1, _ := s.cat.Station(1); len(st1.GID) != 2 || st1.GID[0] != "ALPHA" {
 		t.Errorf("keywords stored: %v", st1.GID)
 	}
+	// the name of a shipped station can be changed (nothing else of it), and the list says so
+	st1, _ := s.cat.Station(1)
+	fields := map[string]any{"name": "Short name", "cc": st1.CountryCode, "country": st1.Country, "lat": st1.Lat, "lon": st1.Lon, "times": st1.Times}
+	if code, _ = do(t, admin, "PUT", "/api/stations/1", fields, nil); code != 200 {
+		t.Errorf("rename: %d", code)
+	}
+	if g, _ := s.cat.Station(1); g.Name != "Short name" {
+		t.Errorf("name %q", g.Name)
+	}
+	if code, m := do(t, admin, "GET", "/api/stations", nil, nil); code == 200 {
+		if first := m["stations"].([]any)[0].(map[string]any); first["renamed"] != true || first["ship_name"] != st1.Name || first["name"] != "Short name" {
+			t.Errorf("renamed station in the list: %v", first)
+		}
+	}
+	fields["country"] = "Elsewhere"
+	if code, _ = do(t, admin, "PUT", "/api/stations/1", fields, nil); code != 400 {
+		t.Errorf("a changed country of a shipped station: %d", code)
+	}
+	if code, _ = do(t, tunnel, "PUT", "/api/stations/1", map[string]any{"name": "X"}, nil); code != 403 {
+		t.Errorf("rename by a viewer: %d", code)
+	}
 	// the station list says what is the operator's, and the shipped list can be had again
 	if code, m := do(t, admin, "GET", "/api/stations", nil, nil); code != 200 {
 		t.Errorf("stations: %d", code)

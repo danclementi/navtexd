@@ -1,6 +1,7 @@
 package catalog
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -193,8 +194,18 @@ func TestStationFieldsAddRemove(t *testing.T) {
 	n := stationIdx(t, c, 486, "D", "XSJ")
 	z, _ := c.Station(n)
 	f := StationFields{Name: z.Name, CountryCode: z.CountryCode, Country: z.Country, Lat: z.Lat, Lon: z.Lon, Times: z.Times}
-	if err := c.SetStation(n, f); err == nil {
-		t.Error("the fields of a shipped station are changed")
+	if err := c.SetStation(n, f); err != nil {
+		t.Errorf("the name of a shipped station as it is: %v", err)
+	}
+	f2 := f
+	f2.Country = "Elsewhere"
+	if err := c.SetStation(n, f2); err == nil {
+		t.Error("the country of a shipped station is changed")
+	}
+	f2 = f
+	f2.Times[0] = "01:00"
+	if err := c.SetStation(n, f2); err == nil {
+		t.Error("a time of a shipped station is changed")
 	}
 	total := len(c.tab.Stations)
 	// delete a shipped station: it stays in the list, deleted, and is not used
@@ -282,5 +293,117 @@ func TestStationFieldsAddRemove(t *testing.T) {
 	}
 	if m, _ := filepath.Glob(filepath.Join(dir, "backups", "navtexd_stations-*")); len(m) == 0 {
 		t.Error("no backup of the table that was reverted")
+	}
+}
+
+// The name of a shipped station can be changed (and put back): it is in the overlay, in the table file, kept over a restart and by
+// an import, and it does not change the station's key, so the log still finds the station.
+func TestRenameShippedStation(t *testing.T) {
+	dir := t.TempDir()
+	c, err := Open(dir, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := stationIdx(t, c, 490, "A", "EJM")
+	z, _ := c.Station(n)
+	key := c.keys[n-1]
+	f := StationFields{Name: "Malin Head", CountryCode: z.CountryCode, Country: z.Country, Lat: z.Lat, Lon: z.Lon, Times: z.Times}
+	if err := c.SetStation(n, f); err != nil {
+		t.Fatal(err)
+	}
+	if g, _ := c.Station(n); g.Name != "Malin Head" || c.keys[n-1] != key {
+		t.Fatalf("name %q key %q (was %q)", g.Name, c.keys[n-1], key)
+	}
+	if o := c.Origins()[n-1]; !o.Renamed || o.ShipName != z.Name || o.Edits() != 1 || !o.Modified() {
+		t.Errorf("origin %+v", o)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, FileName)); !strings.Contains(string(b), "#EJM#Malin Head#") {
+		t.Error("the table file does not have the new name")
+	}
+	// a restart keeps it, and so does a change of the keywords
+	if err := c.SetKeywords(n, "UID", append(append([]string(nil), z.UID...), "MYWORD")); err != nil {
+		t.Fatal(err)
+	}
+	c2, err := Open(dir, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g, _ := c2.Station(n); g.Name != "Malin Head" || g.UID[len(g.UID)-1] != "MYWORD" {
+		t.Errorf("after a restart: %q %v", g.Name, g.UID)
+	}
+	// the file changed from outside with another name: taken
+	b, _ := os.ReadFile(filepath.Join(dir, FileName))
+	b = []byte(strings.Replace(string(b), "#EJM#Malin Head#", "#EJM#Malin Hd#", 1))
+	if _, _, _, err := c2.Import(b); err != nil {
+		t.Fatal(err)
+	}
+	if g, _ := c2.Station(n); g.Name != "Malin Hd" {
+		t.Errorf("an imported name: %q", g.Name)
+	}
+	// the shipped name back: the edit goes, the keyword change stays
+	f.Name = z.Name
+	if err := c2.SetStation(n, f); err != nil {
+		t.Fatal(err)
+	}
+	if o := c2.Origins()[n-1]; o.Renamed || len(o.OwnUID) != 1 {
+		t.Errorf("origin after putting the shipped name back: %+v", o)
+	}
+	if g, _ := c2.Station(n); g.Name != z.Name {
+		t.Errorf("name %q", g.Name)
+	}
+	// a deleted station cannot be renamed
+	if err := c2.RemoveStation(n); err != nil {
+		t.Fatal(err)
+	}
+	f.Name = "Other"
+	if err := c2.SetStation(n, f); err == nil {
+		t.Error("a deleted station was renamed")
+	}
+}
+
+// Shipped stations that share frequency, NAVAREA, B1 and call sign are told apart by their names; renaming one in a file still
+// leaves each station itself (matched by order) and does not delete anything.
+func TestRenameStationsWithSameKey(t *testing.T) {
+	ship, skeys := shipped()
+	var idx []int
+	for i := range ship.Stations {
+		k := key(ship.Stations[i])
+		for j := range ship.Stations {
+			if j != i && key(ship.Stations[j]) == k {
+				idx = append(idx, i)
+				break
+			}
+		}
+	}
+	if len(idx) < 2 {
+		t.Skip("no shipped stations with the same key")
+	}
+	_ = skeys
+	dir := t.TempDir()
+	c, err := Open(dir, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := os.ReadFile(filepath.Join(dir, FileName))
+	first := ship.Stations[idx[0]]
+	pat := fmt.Sprintf("#%s#%s#%s#%s#", stations.FreqString(first.FreqKHz), first.ID, first.Callsign, first.Name)
+	if !strings.Contains(string(b), pat) {
+		t.Fatalf("no line with %q", pat)
+	}
+	b = []byte(strings.Replace(string(b), pat, strings.TrimSuffix(pat, "#")+" X#", 1))
+	n0 := len(c.tab.Stations)
+	if _, _, notes, err := c.Import(b); err != nil || len(notes) != 0 {
+		t.Fatalf("%v %v", err, notes)
+	}
+	if len(c.tab.Stations) != n0 {
+		t.Errorf("%d stations, were %d", len(c.tab.Stations), n0)
+	}
+	for i := range c.dead {
+		if c.dead[i] || c.own[i] {
+			t.Errorf("station %d (%s) was deleted or made the operator's own", i+1, c.tab.Stations[i].Name)
+		}
+	}
+	if g, _ := c.Station(idx[0] + 1); g.Name != first.Name+" X" {
+		t.Errorf("name %q", g.Name)
 	}
 }

@@ -951,13 +951,15 @@ type stationMsg struct {
 	Last     int64     `json:"last,omitempty"` // when the latest began (ms since 1970)
 	// what is the operator's (the rest is shipped with the program): keywords added, shipped keywords removed, a station of one's own,
 	// a changed row; Edits counts them
-	OwnGID  []string `json:"own_gid,omitempty"`
-	OwnUID  []string `json:"own_uid,omitempty"`
-	DelGID  []string `json:"del_gid,omitempty"`
-	DelUID  []string `json:"del_uid,omitempty"`
-	Own     bool     `json:"own,omitempty"`     // a station of the operator's own
-	Deleted bool     `json:"deleted,omitempty"` // a shipped station that the operator deleted (in the list, not used)
-	Edits   int      `json:"edits"`
+	OwnGID   []string `json:"own_gid,omitempty"`
+	OwnUID   []string `json:"own_uid,omitempty"`
+	DelGID   []string `json:"del_gid,omitempty"`
+	DelUID   []string `json:"del_uid,omitempty"`
+	Own      bool     `json:"own,omitempty"`       // a station of the operator's own
+	Deleted  bool     `json:"deleted,omitempty"`   // a shipped station that the operator deleted (in the list, not used)
+	Renamed  bool     `json:"renamed,omitempty"`   // a shipped station that the operator gave another name
+	ShipName string   `json:"ship_name,omitempty"` // (then) the name it is shipped with
+	Edits    int      `json:"edits"`
 }
 
 func nonNil(v []string) []string {
@@ -982,6 +984,7 @@ func (s *Server) stationList(w http.ResponseWriter, r *http.Request, id Identity
 		if len(org) == len(list) {
 			o := org[i]
 			out[i].OwnGID, out[i].OwnUID, out[i].DelGID, out[i].DelUID, out[i].Own, out[i].Deleted, out[i].Edits = o.OwnGID, o.OwnUID, o.DelGID, o.DelUID, o.Own, o.Deleted, o.Edits()
+			out[i].Renamed, out[i].ShipName = o.Renamed, o.ShipName
 		}
 		if h, ok := heard[i+1]; ok {
 			out[i].Heard = h.N
