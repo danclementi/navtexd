@@ -17,6 +17,7 @@ type WavOptions struct {
 	SwapIQ    bool    // stereo only: left = Q, right = I
 	CentreHz  float64 // 0 => parse from file name ("..._501500HZ.wav" or "...504kHz...")
 	HasCentre bool    // set true to use CentreHz even when it is 0
+	Rate      float64 // the exact sample rate when it is known better than the header's whole number (the .json beside a recording); used when it is within 1 Hz of the header's
 }
 
 // WavSource streams a WAV file with plain reads (no memory mapping, so large files are fine on Windows).
@@ -67,6 +68,10 @@ func OpenWav(path string, opt WavOptions) (*WavSource, error) {
 	if err := w.parseHeader(); err != nil {
 		f.Close()
 		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	// a WAV header holds the rate as a whole number; the sidecar of a recording has the exact one (4071.43 Hz, say)
+	if opt.Rate > 0 && math.Abs(opt.Rate-w.rate) < 1 {
+		w.rate = opt.Rate
 	}
 	switch {
 	case opt.HasCentre || opt.CentreHz != 0:

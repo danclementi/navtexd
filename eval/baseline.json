@@ -129,6 +129,48 @@
    "text_hash": "5219b540dd53",
    "text_runes": 441
   },
+  "clip_20261113T105558Z_500000Hz": {
+   "seconds": 70,
+   "chars": 352,
+   "unreadable": 121,
+   "messages": 0,
+   "locked_symbols": 6900,
+   "carrier_found_s": 7.5,
+   "first_lock_s": 21.6,
+   "locks": 1,
+   "unlocks": 1,
+   "blanked_pct": 8.63,
+   "text_hash": "5fd169ca2507",
+   "text_runes": 386
+  },
+  "clip_20261121T171148Z_500000Hz": {
+   "seconds": 70,
+   "chars": 0,
+   "unreadable": 0,
+   "messages": 0,
+   "locked_symbols": 0,
+   "carrier_found_s": -1,
+   "first_lock_s": -1,
+   "locks": 0,
+   "unlocks": 0,
+   "blanked_pct": 0.38,
+   "text_hash": "e3b0c44298fc",
+   "text_runes": 0
+  },
+  "clip_20261121T171315Z_500000Hz": {
+   "seconds": 70,
+   "chars": 0,
+   "unreadable": 0,
+   "messages": 0,
+   "locked_symbols": 0,
+   "carrier_found_s": -1,
+   "first_lock_s": -1,
+   "locks": 0,
+   "unlocks": 0,
+   "blanked_pct": 0.56,
+   "text_hash": "e3b0c44298fc",
+   "text_runes": 0
+  },
   "clip_20261121T195948Z_422250Hz": {
    "seconds": 70,
    "chars": 89,

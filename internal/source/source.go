@@ -88,7 +88,11 @@ func open(ctx context.Context, cfg config.Config, opts ...Option) (*Opened, erro
 		if centre == 0 && haveMeta {
 			centre = meta.CentreHz
 		}
-		w, err := iq.OpenWav(fi.Path, iq.WavOptions{SwapIQ: fi.MirrorIQ, CentreHz: centre, HasCentre: centre != 0})
+		wopt := iq.WavOptions{SwapIQ: fi.MirrorIQ, CentreHz: centre, HasCentre: centre != 0}
+		if haveMeta {
+			wopt.Rate = meta.SampleRate
+		}
+		w, err := iq.OpenWav(fi.Path, wopt)
 		if err != nil {
 			return nil, err
 		}

@@ -4,14 +4,18 @@
 package engine
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
+	"path/filepath"
+	"time"
 
 	"navtex/internal/config"
 	"navtex/internal/ddc"
 	"navtex/internal/fsk"
 	"navtex/internal/iq"
+	"navtex/internal/record"
 	"navtex/internal/segment"
 	"navtex/internal/sitor"
 )
@@ -60,7 +64,8 @@ type Meters struct {
 	Sync     SyncState
 	Data     bool // characters were decoded within the last two seconds
 	Carrier  Carrier
-	Spectrum *Spectrum // nil unless a new frame is available
+	Spectrum *Spectrum      // nil unless a new frame is available
+	Rec      *record.Status // the recording of the signal; nil when this channel does not record
 }
 
 // Handlers receive the engine's output; any may be nil.
@@ -70,6 +75,15 @@ type Handlers struct {
 	Meters func(Meters)
 	Record func(segment.Record) // a finished message or fragment
 	Line   func(segment.Line)   // every completed line of text (for live displays)
+	Rec    RecordSetup          // where and how this channel may record its signal (Dir empty: it never does)
+}
+
+// RecordSetup is what the engine needs to record the signal after the down-converter when config.Record says so.
+type RecordSetup struct {
+	Dir      string                 // folder of the files
+	Channel  int                    // 1 = first channel
+	Software string                 // for the sidecar
+	Settings func() json.RawMessage // the decoding settings in force, for the sidecar (may be nil)
 }
 
 // Summary describes a finished run.
@@ -138,8 +152,13 @@ type Engine struct {
 	qCrest, qEye float64 // the two components of the latest quality value (qEye < 0: not available)
 
 	spec *specState
-	chs  *chanSpec // spectrum after the channel filter
-	nts  *chanSpec // spectrum after the notch filter (receiver window, carrier not removed)
+
+	rec       *record.Recorder // recording of the signal after the down-converter (nil: not recording)
+	recFailed bool             // it stopped by itself (disk full): not started again until the setting is switched off and on
+	recCfg    config.Record    // the settings it was started with
+	recErr    string           // why it stopped by itself, shown with the meters
+	chs       *chanSpec        // spectrum after the channel filter
+	nts       *chanSpec        // spectrum after the notch filter (receiver window, carrier not removed)
 }
 
 // New creates an engine for a source with the given sample rate, centre frequency and kind.
@@ -200,6 +219,7 @@ func New(fs, centreHz float64, kind iq.Kind, cfg config.Config, h Handlers) (*En
 	e.nts = newChanSpec(e.front.OutputRate(), e.spec.step, e.spec.n, cfg.Meters.SpectrumSmooth)
 	e.rx.OnNotched = func(x []complex128) { e.nts.feed(x) }
 	e.applyNotch()
+	e.applyRecord()
 	if !cfg.Autotune() {
 		manual := cfg.ManualCarrierHz()
 		if math.Abs(manual-shift) > CarrierReachHz { // a stale value (e.g. the default of 1000 Hz for a channel whose carrier is elsewhere in the stream)
@@ -212,6 +232,62 @@ func New(fs, centreHz float64, kind iq.Kind, cfg config.Config, h Handlers) (*En
 		e.rx.SetCarrier(manual - shift)
 	}
 	return e, nil
+}
+
+// applyRecord starts or stops the recording of the signal after the down-converter to match config.Record (and restarts
+// it when its folder, segment length or limits change).
+func (e *Engine) applyRecord() {
+	c := e.cfg.Record
+	want := c.Enabled && e.h.Rec.Dir != ""
+	if !c.Enabled {
+		e.recFailed, e.recErr = false, ""
+	}
+	if e.rec != nil && (!want || c != e.recCfg) {
+		e.stopRecording("recording stopped")
+	}
+	if !want || e.rec != nil || e.recFailed {
+		return
+	}
+	dir := c.Dir
+	if dir == "" {
+		dir = "recordings"
+	}
+	if !filepath.IsAbs(dir) {
+		dir = filepath.Join(e.h.Rec.Dir, dir)
+	}
+	rc := record.Config{Dir: dir, Rate: e.front.OutputRate(), ChannelHz: e.cfg.Channel.FrequencyHz, Channel: e.h.Rec.Channel,
+		Name: e.cfg.Channel.Name, Software: e.h.Rec.Software, SettingsFn: e.h.Rec.Settings, SegmentS: c.SegmentMinutes * 60,
+		MinFreeBytes: int64(c.MinFreeGB * 1e9), MaxBytes: int64(c.MaxGB * 1e9)}
+	r, err := record.Open(rc)
+	if err != nil {
+		e.recFailed, e.recErr = true, err.Error()
+		e.status("recording not started: " + err.Error())
+		return
+	}
+	e.rec, e.recCfg = r, c
+	e.status(fmt.Sprintf("recording the signal (%.0f Hz sample rate) to %s, %.0f minutes per file", rc.Rate, dir, c.SegmentMinutes))
+}
+
+// recWrite hands a block of the down-converted signal to the recorder and notices when it has stopped by itself.
+func (e *Engine) recWrite(y []complex128) {
+	e.rec.Write(y, time.Now())
+	if st := e.rec.Status(); !st.On {
+		e.recFailed, e.recErr = true, st.Err
+		e.stopRecording("recording stopped: " + st.Err)
+	}
+}
+
+// stopRecording closes the recording; msg (when not empty) is reported with the amount recorded.
+func (e *Engine) stopRecording(msg string) {
+	if e.rec == nil {
+		return
+	}
+	st := e.rec.Status()
+	_ = e.rec.Close()
+	e.rec = nil
+	if msg != "" {
+		e.status(fmt.Sprintf("%s (%.1f minutes, %.0f MB written)", msg, st.Seconds/60, float64(st.Bytes)/1e6))
+	}
 }
 
 // CarrierReachHz is how far from the centre of the receiver window the carrier can be (the receiver's baseband is about
@@ -250,7 +326,11 @@ func (e *Engine) Process(block []complex64) {
 	e.measureLevel(block)
 	e.spec.feed(block)
 	e.inSamples += int64(len(block))
-	e.handleSyms(e.rx.Process(e.front.Process(block)))
+	y := e.front.Process(block)
+	if e.rec != nil {
+		e.recWrite(y)
+	}
+	e.handleSyms(e.rx.Process(y))
 	e.measureQuality()
 	e.reportCarrier()
 	e.seg.Tick(e.Now())
@@ -262,6 +342,7 @@ func (e *Engine) Process(block []complex64) {
 
 // Flush ends the stream: releases pending symbols, text and records.
 func (e *Engine) Flush() {
+	e.stopRecording("")
 	e.handleSyms(e.rx.Flush())
 	e.handleSitor(e.dec.Flush())
 	e.reportCarrier()
@@ -375,6 +456,8 @@ func (e *Engine) Reconfigure(cfg config.Config) {
 			e.status("notch off")
 		}
 	}
+	e.cfg.Record = cfg.Record
+	e.applyRecord()
 	// meters
 	m, om := cfg.Meters, old.Meters
 	e.cfg.Meters = m
@@ -604,7 +687,14 @@ func (e *Engine) emitMeters() {
 		sync = SyncPre
 	}
 	f0 := e.rx.F0()
-	m := Meters{StreamS: e.Now(), Level: lv, Quality: e.qLast, Sync: sync, Data: e.Now()-e.lastText < 2,
+	var rec *record.Status
+	if e.rec != nil {
+		st := e.rec.Status()
+		rec = &st
+	} else if e.recErr != "" {
+		rec = &record.Status{Err: e.recErr}
+	}
+	m := Meters{StreamS: e.Now(), Rec: rec, Level: lv, Quality: e.qLast, Sync: sync, Data: e.Now()-e.lastText < 2,
 		Carrier: Carrier{Have: e.rx.HaveCarrier(), Autotune: e.rx.Autotune(), OffsetHz: f0, AudioHz: e.shift + f0}}
 	if sp := e.spec.take(); sp != nil {
 		sp.CarrierHz = e.shift + f0

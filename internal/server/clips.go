@@ -1,6 +1,7 @@
 package server
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"os"
@@ -16,10 +17,27 @@ import (
 var clipName = regexp.MustCompile(`^clip_[0-9]{8}T[0-9]{6}Z_[0-9]+Hz(_ch[0-9]+)?\.(wav|json)$`)
 
 func (s *Server) clipRoutes(mux *http.ServeMux, tunnel bool) {
+	mux.HandleFunc("POST /api/record", s.admin(tunnel, s.recordSet))
 	mux.HandleFunc("POST /api/clips", s.admin(tunnel, s.clipSave))
 	mux.HandleFunc("GET /api/clips", s.admin(tunnel, s.clipList))
 	mux.HandleFunc("GET /api/clips/{name}", s.admin(tunnel, s.clipGet))
 	mux.HandleFunc("DELETE /api/clips/{name}", s.admin(tunnel, s.clipDelete))
+}
+
+// recordSet switches the recording of the signal after the down-converter (config record.enabled) on or off.
+func (s *Server) recordSet(w http.ResponseWriter, r *http.Request, id Identity) {
+	var body struct {
+		On bool `json:"on"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10)).Decode(&body); err != nil {
+		fail(w, 400, err)
+		return
+	}
+	if err := s.run.SetRecording(body.On); err != nil {
+		fail(w, 409, err)
+		return
+	}
+	writeJSON(w, 200, map[string]any{"ok": true, "on": body.On})
 }
 
 func (s *Server) clipSave(w http.ResponseWriter, r *http.Request, id Identity) {

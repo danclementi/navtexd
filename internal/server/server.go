@@ -110,6 +110,14 @@ type meterMsg struct {
 	Sys     float64 `json:"sys"`           // the whole machine, percent (-1 = not available)
 	Cores   int     `json:"cores"`         // number of CPU cores
 	Rcv     int     `json:"rcv,omitempty"` // decoding channel (0 = the first)
+	Rec     *recMsg `json:"rec,omitempty"` // the recording of the signal (absent while this channel does not record)
+}
+
+type recMsg struct {
+	On  bool    `json:"on"`
+	S   float64 `json:"s"`             // seconds recorded
+	MB  float64 `json:"mb"`            // megabytes written
+	Err string  `json:"err,omitempty"` // why it stopped
 }
 
 type spectrumMsg struct {
@@ -269,6 +277,9 @@ func (s *Server) Hooks() app.Hooks {
 			m := &meterMsg{T: f.Time.UnixMilli(), Peak: round(pk, 4), RMS: round(rm, 4), Clip: f.Level.Clip, Quality: round(q, 1),
 				Sync: int(f.Sync), Data: f.Data, Have: f.Carrier.Have, Auto: f.Carrier.Autotune, Offset: round(f.Carrier.OffsetHz, 1),
 				Audio: round(f.Carrier.AudioHz, 1), CPU: round(f.CPU, 1), Sys: round(f.Sys, 1), Cores: runtime.NumCPU(), Rcv: f.Rcv}
+			if rc := f.Rec; rc != nil {
+				m.Rec = &recMsg{On: rc.On, S: round(rc.Seconds, 0), MB: round(float64(rc.Bytes)/1e6, 0), Err: rc.Err}
+			}
 			s.mu.Lock()
 			s.last[f.Rcv] = m
 			s.mu.Unlock()

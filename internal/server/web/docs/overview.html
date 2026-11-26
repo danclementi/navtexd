@@ -83,6 +83,7 @@
 <li><strong>The top bar</strong> (dials, clock, small spectra, latest text) is the Instruments tab in tiled layouts: when a tile shows it, it leaves the top of the page; otherwise it stays at the top.</li>
 </ul></li>
 <li>A System Log records what the program is doing, including a watchdog that reports an input that has stopped delivering samples.</li>
+<li><strong>Recording.</strong> The <em>record</em> button (administrator only; also Options, Clips and recording) saves the signal of every channel, after the down-converter, to the <code>recordings</code> folder as a stereo WAV file (I left, Q right) at about 4 kHz, with a .json file beside it. That is about 115 MB per hour per channel. A new file starts every <em>segment_minutes</em> (60 by default); recording stops by itself if the disk has less than <em>min_free_gb</em> free, and <em>max_gb</em>, when set, removes the oldest files. A recording replays like any clip: <code>navtex -in rec_&hellip;.wav -channel 518 -centre 518000</code>. It is for finding marginal signals afterwards, so that short clips can be cut from hours of recording.</li>
 </ul>
 
 <h2 id="o6">6. The message log</h2>

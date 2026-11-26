@@ -589,7 +589,9 @@ input.tm.rel.bad { border-color: var(--bad); }
 #rp-table tr.rp-gap td { height: 1.2em; padding: 0; background: transparent; border: 0; pointer-events: none; }
 
 .mainrow { gap: 10px; }
-#b-clip { flex: none; }
+#b-clip, #b-rec { flex: none; }
+#b-rec.rec { color: var(--bad); }
+#b-rec.rec span { font-variant-numeric: tabular-nums; }
 
 nav #helplink { margin-left: auto; display: flex; align-items: center; border: 2px solid var(--tabline); border-bottom: none; border-radius: 7px 7px 0 0; padding: 5px 14px 4px; background: color-mix(in srgb, var(--line) 45%, var(--bg)); color: var(--dim); text-decoration: none; font-size: inherit; }
 nav #helplink:hover { color: var(--ink); }

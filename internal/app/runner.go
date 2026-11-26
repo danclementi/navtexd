@@ -648,7 +648,12 @@ func (r *Runner) run(ctx context.Context, c *chain, cfg config.Config, cmds chan
 	var cpuVal float64
 	var cpuAt time.Time
 	stored := 0
+	var recSetup engine.RecordSetup
+	if src.Start.IsZero() { // only a live input is recorded; a file is already a recording
+		recSetup = engine.RecordSetup{Dir: r.dir, Channel: c.idx + 1, Software: "navtexd", Settings: func() json.RawMessage { return r.decodeSettings(c.idx) }}
+	}
 	eng, err = engine.New(src.SampleRate(), src.CentreHz(), src.Kind(), cfg, engine.Handlers{
+		Rec:    recSetup,
 		Status: func(text string) { log("info", text) },
 		Text: func(text string, streamS float64) {
 			if r.h.Text != nil {
@@ -1082,14 +1087,7 @@ func (r *Runner) finishClip(c *chain, ring *clip.Ring, src *source.Opened) {
 	cfg := r.ChanConfig(c.idx)
 	m.CentreHz, m.ChannelHz, m.Autotune, m.Software = src.CentreHz(), cfg.Channel.FrequencyHz, cfg.Autotune(), "navtexd"
 	m.CarrierHz = math.Float64frombits(c.carr.Load())
-	// the settings that matter for decoding; the network and personal options stay out
-	var all map[string]json.RawMessage
-	if json.Unmarshal(cfg.JSON(), &all) == nil {
-		for _, k := range []string{"server", "operator", "logging", "output", "meters", "clips", "compare", "extra"} {
-			delete(all, k)
-		}
-		m.Settings, _ = json.Marshal(all)
-	}
+	m.Settings = r.decodeSettings(c.idx)
 	m.Channels = r.allChannelSettings()
 	if m.Group != "" && r.Config().Clips.AllChannels {
 		m.Suffix = fmt.Sprintf("_ch%d", m.Channel)
@@ -1103,6 +1101,29 @@ func (r *Runner) finishClip(c *chain, ring *clip.Ring, src *source.Opened) {
 		}
 		r.logc(c.idx, "info", fmt.Sprintf("audio clip saved: %s (%.0f s, %d kB)", name, m.Seconds, len(frames)*4/1024))
 	}()
+}
+
+// decodeSettings is the part of channel ch's settings that matters for decoding (for the .json beside a clip or a
+// recording); the network and personal options stay out.
+func (r *Runner) decodeSettings(ch int) json.RawMessage {
+	var all map[string]json.RawMessage
+	if json.Unmarshal(r.ChanConfig(ch).JSON(), &all) != nil {
+		return nil
+	}
+	for _, k := range []string{"server", "operator", "logging", "output", "meters", "clips", "record", "compare", "extra"} {
+		delete(all, k)
+	}
+	b, _ := json.Marshal(all)
+	return b
+}
+
+// SetRecording switches the recording of the signal after the down-converter on or off for every running channel.
+func (r *Runner) SetRecording(on bool) error {
+	_, err := r.Modify(func(c *config.Config) error {
+		c.Record.Enabled = on
+		return nil
+	})
+	return err
 }
 
 // DataDir is the data folder.

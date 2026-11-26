@@ -125,6 +125,16 @@ func TestAPIRolesSettingsAndControls(t *testing.T) {
 	if tu := r.Config().Tuning(); tu.NotchWidthHz != 40 {
 		t.Errorf("notch on gives width %v, want 40", tu.NotchWidthHz)
 	}
+	// the record button
+	if code, _ = do(t, admin, "POST", "/api/record", map[string]any{"on": true}, nil); code != 200 || !r.Config().Record.Enabled {
+		t.Errorf("record on: %d %v", code, r.Config().Record.Enabled)
+	}
+	if code, _ = do(t, tunnel, "POST", "/api/record", map[string]any{"on": false}, nil); code != 403 || !r.Config().Record.Enabled {
+		t.Errorf("record by a viewer: %d", code)
+	}
+	if code, _ = do(t, admin, "POST", "/api/record", map[string]any{"on": false}, nil); code != 200 || r.Config().Record.Enabled {
+		t.Errorf("record off: %d", code)
+	}
 	if code, _ = do(t, admin, "POST", "/api/control/notchwidth", map[string]any{"value": 20}, nil); code != 200 || r.Config().Tuning().NotchWidthHz != 20 {
 		t.Errorf("notch width: %d %v", code, r.Config().Tuning().NotchWidthHz)
 	}

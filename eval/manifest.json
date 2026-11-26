@@ -1,23 +1,125 @@
 {
  "cases": [
-  {"name": "interference_test", "clip": "interference_test.wav", "channel_khz": 424, "centre_hz": 422800,
-   "tags": ["interferer"], "note": "Japanese 424 kHz, baseband audio with the nominal carrier at 1200 Hz and a strong interferer at the carrier"},
-  {"name": "interference_test+notch20", "clip": "interference_test.wav", "channel_khz": 424, "centre_hz": 422800,
-   "sets": ["input.file.notch_hz=1200", "input.file.notch_width_hz=20"], "tags": ["interferer", "notch"]},
-  {"name": "interference_test+notch40", "clip": "interference_test.wav", "channel_khz": 424, "centre_hz": 422800,
-   "sets": ["input.file.notch_hz=1200", "input.file.notch_width_hz=40"], "tags": ["interferer", "notch"]},
-  {"name": "interference_test+notch60", "clip": "interference_test.wav", "channel_khz": 424, "centre_hz": 422800,
-   "sets": ["input.file.notch_hz=1200", "input.file.notch_width_hz=60"], "tags": ["interferer", "notch"]},
-
-  {"name": "clip_20261126T184117Z_500000Hz+notch10", "clip": "clip_20261126T184117Z_500000Hz.wav",
-   "sets": ["input.file.notch_hz=18000", "input.file.notch_width_hz=10"], "tags": ["notch"],
-   "note": "strong clean 518 kHz signal with a notch on its carrier centre: the notch must cost little"},
-  {"name": "clip_20261126T184117Z_500000Hz+notch20", "clip": "clip_20261126T184117Z_500000Hz.wav",
-   "sets": ["input.file.notch_hz=18000", "input.file.notch_width_hz=20"], "tags": ["notch"]},
-  {"name": "clip_20261126T184117Z_500000Hz+notch40", "clip": "clip_20261126T184117Z_500000Hz.wav",
-   "sets": ["input.file.notch_hz=18000", "input.file.notch_width_hz=40"], "tags": ["notch"]},
-
-  {"name": "clip_20261012T021302Z_515000Hz", "tags": ["noise"], "note": "no signal at 518 kHz: nothing may be decoded"},
-  {"name": "clip_20261013T002830Z_517000Hz", "tags": ["noise"], "note": "no signal at 518 kHz: nothing may be decoded"}
+  {
+   "name": "interference_test",
+   "clip": "interference_test.wav",
+   "channel_khz": 424,
+   "centre_hz": 422800,
+   "tags": [
+    "interferer"
+   ],
+   "note": "Japanese 424 kHz, baseband audio with the nominal carrier at 1200 Hz and a strong interferer at the carrier"
+  },
+  {
+   "name": "interference_test+notch20",
+   "clip": "interference_test.wav",
+   "channel_khz": 424,
+   "centre_hz": 422800,
+   "sets": [
+    "input.file.notch_hz=1200",
+    "input.file.notch_width_hz=20"
+   ],
+   "tags": [
+    "interferer",
+    "notch"
+   ]
+  },
+  {
+   "name": "interference_test+notch40",
+   "clip": "interference_test.wav",
+   "channel_khz": 424,
+   "centre_hz": 422800,
+   "sets": [
+    "input.file.notch_hz=1200",
+    "input.file.notch_width_hz=40"
+   ],
+   "tags": [
+    "interferer",
+    "notch"
+   ]
+  },
+  {
+   "name": "interference_test+notch60",
+   "clip": "interference_test.wav",
+   "channel_khz": 424,
+   "centre_hz": 422800,
+   "sets": [
+    "input.file.notch_hz=1200",
+    "input.file.notch_width_hz=60"
+   ],
+   "tags": [
+    "interferer",
+    "notch"
+   ]
+  },
+  {
+   "name": "clip_20261126T184117Z_500000Hz+notch10",
+   "clip": "clip_20261126T184117Z_500000Hz.wav",
+   "sets": [
+    "input.file.notch_hz=18000",
+    "input.file.notch_width_hz=10"
+   ],
+   "tags": [
+    "notch"
+   ],
+   "note": "strong clean 518 kHz signal with a notch on its carrier centre: the notch must cost little"
+  },
+  {
+   "name": "clip_20261126T184117Z_500000Hz+notch20",
+   "clip": "clip_20261126T184117Z_500000Hz.wav",
+   "sets": [
+    "input.file.notch_hz=18000",
+    "input.file.notch_width_hz=20"
+   ],
+   "tags": [
+    "notch"
+   ]
+  },
+  {
+   "name": "clip_20261126T184117Z_500000Hz+notch40",
+   "clip": "clip_20261126T184117Z_500000Hz.wav",
+   "sets": [
+    "input.file.notch_hz=18000",
+    "input.file.notch_width_hz=40"
+   ],
+   "tags": [
+    "notch"
+   ]
+  },
+  {
+   "name": "clip_20261012T021302Z_515000Hz",
+   "tags": [
+    "noise"
+   ],
+   "note": "no signal at 518 kHz: nothing may be decoded"
+  },
+  {
+   "name": "clip_20261013T002830Z_517000Hz",
+   "tags": [
+    "noise"
+   ],
+   "note": "no signal at 518 kHz: nothing may be decoded"
+  },
+  {
+   "name": "clip_20261113T105558Z_500000Hz",
+   "tags": [
+    "weak"
+   ],
+   "note": "very weak signal (1-2 dB bumps at the tones): 121 unreadable of 352; a clip to improve on"
+  },
+  {
+   "name": "clip_20261121T171148Z_500000Hz",
+   "tags": [
+    "noise"
+   ],
+   "note": "flat spectrum, no signal; the live program had found a carrier at 18015 Hz here (a false carrier)"
+  },
+  {
+   "name": "clip_20261121T171315Z_500000Hz",
+   "tags": [
+    "noise"
+   ],
+   "note": "flat spectrum, no signal; the live program had found a carrier at 18015 Hz here (a false carrier)"
+  }
  ]
 }

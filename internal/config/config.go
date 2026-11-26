@@ -40,6 +40,7 @@ type Config struct {
 	Identify    Identify            `json:"identify"`
 	Server      Server              `json:"server"`
 	Clips       Clips               `json:"clips"`
+	Record      Record              `json:"record"`
 	Compare     Compare             `json:"compare"`
 	Output      Output              `json:"output"`
 	Extra       [Channels - 1]Extra `json:"extra"`
@@ -128,6 +129,15 @@ type Clips struct {
 	Dir         string  `json:"dir" doc:"Folder for saved clips (WAV plus a .json file with the settings in force); relative to the data folder"`
 	MaxMemoryMB int     `json:"max_memory_mb" unit:"MB" doc:"Most memory all channels together may use for the clip buffers (4 bytes per sample, twice that for I/Q: 70 s of 192 kHz I/Q is 108 MB). A buffer that does not fit is shortened, with a warning; it also never takes more than a quarter of the memory that is free when the channel starts. Saving a clip needs about the same amount again, briefly. Takes effect when a channel restarts"`
 	AllChannels bool    `json:"all_channels" doc:"A clip (the button, or a difference found by compare) also saves the audio of every other active channel, one WAV per distinct input (channels that share an input share a file), all with the same group in their .json file. Off: only the audio of the channel you pressed it on (the settings of all channels are stored either way)"`
+}
+
+// Record controls the continuous recording of the signal after the down-converter, for mining clips from hours of signal.
+type Record struct {
+	Enabled        bool    `json:"enabled" doc:"Record the signal of every running live channel after the down-converter (complex baseband, about 4 kHz) to stereo WAV files, continuously. About 115 MB per hour and channel. Press the record button or set this; takes effect at once. The files replay through the program like any WAV file (set the centre frequency to the channel frequency; the .json beside each file says so)"`
+	Dir            string  `json:"dir" doc:"Folder for the recordings (WAV plus a .json file per segment); relative to the data folder"`
+	SegmentMinutes float64 `json:"segment_minutes" unit:"min" doc:"Length of one file; a new file is started after this many minutes (60 minutes of one channel are 115 MB)"`
+	MinFreeGB      float64 `json:"min_free_gb" unit:"GB" doc:"Stop recording when less than this much is free on the disk (0 = do not look)"`
+	MaxGB          float64 `json:"max_gb" unit:"GB" doc:"Delete the oldest files of a channel when its recordings would take more than this (0 = keep everything)"`
 }
 
 // Compare controls the automatic comparison of two channels that receive the same signal (for example to compare
@@ -470,6 +480,7 @@ func defaultConfig() Config {
 			QualityNoiseCF: 5.0, QualityGoodCF: 2.83, QualityTauS: 1, QualityEyeWeight: 0.8, QualityEyeLowDB: 3, QualityEyeHighDB: 15},
 		Logging: Logging{LineQuality: true},
 		Clips:   Clips{BeforeS: 60, AfterS: 10, Dir: "clips", MaxMemoryMB: 500},
+		Record:  Record{Dir: "recordings", SegmentMinutes: 60, MinFreeGB: 5},
 		Compare: Compare{ChannelA: 1, ChannelB: 2, MinDiffs: 1, WaitS: 30, PairS: 60},
 		Server:  Server{Listen: "127.0.0.1:8080", TabTitle: "navtexd", OpenBrowser: true, MaxViewers: 50, MaxPerViewer: 6, ViewerRate: 10},
 		Output:  Output{Format: "text", IncompleteMessages: true},
@@ -496,6 +507,9 @@ func (c Config) validate(top bool) error {
 		if _, err := when.LoadLocation(c.Operator.TimeZone); err != nil {
 			bad("operator.time_zone: %v", err)
 		}
+	}
+	if top && (c.Record.SegmentMinutes < 1 || c.Record.SegmentMinutes > 720 || c.Record.MinFreeGB < 0 || c.Record.MaxGB < 0) {
+		bad("record: segment_minutes 1..720, min_free_gb and max_gb 0 or more")
 	}
 	if top && c.Clips.MaxMemoryMB < 1 {
 		bad("clips.max_memory_mb must be at least 1")
@@ -908,7 +922,7 @@ const HPSDRCarrierHz = 3000.0
 // liveFields lists the options (paths, or prefixes ending in ".") that can be applied to a running channel; see
 // RestartNeeded. The tests check that this list and RestartNeeded agree for every option.
 var liveFields = []string{
-	"operator.", "identify.", "logging.", "compare.", "clips.all_channels", "autocorrect.", "meters.", "segment.", "channel.name", "channel.comment", "decoder.", "input.device.autotune", "input.device.manual_carrier_hz", "input.device.notch_hz", "input.device.notch_width_hz", "input.hpsdr.notch_hz", "input.hpsdr.notch_width_hz", "input.sdrconnect.notch_hz", "input.sdrconnect.notch_width_hz", "input.spyserver.notch_hz", "input.spyserver.notch_width_hz", "input.stdin.notch_hz", "input.stdin.notch_width_hz", "input.file.notch_hz", "input.file.notch_width_hz", "input.hpsdr.autotune",
+	"operator.", "identify.", "logging.", "compare.", "record.", "clips.all_channels", "autocorrect.", "meters.", "segment.", "channel.name", "channel.comment", "decoder.", "input.device.autotune", "input.device.manual_carrier_hz", "input.device.notch_hz", "input.device.notch_width_hz", "input.hpsdr.notch_hz", "input.hpsdr.notch_width_hz", "input.sdrconnect.notch_hz", "input.sdrconnect.notch_width_hz", "input.spyserver.notch_hz", "input.spyserver.notch_width_hz", "input.stdin.notch_hz", "input.stdin.notch_width_hz", "input.file.notch_hz", "input.file.notch_width_hz", "input.hpsdr.autotune",
 	"input.hpsdr.manual_carrier_hz", "input.sdrconnect.autotune", "input.sdrconnect.manual_carrier_hz", "input.spyserver.autotune", "input.spyserver.manual_carrier_hz", "channel.view_offset_hz", "input.stdin.autotune", "input.stdin.manual_carrier_hz", "input.file.autotune", "input.file.manual_carrier_hz",
 	"receiver.demod.presence_db", "receiver.demod.presence_offset_hz", "receiver.demod.timing_gain",
 	"receiver.demod.timing_confidence", "receiver.demod.timing_lost_blocks",
@@ -971,6 +985,7 @@ func restartNeededSingle(a, b Config) bool {
 		c.Operator, c.Server, c.Meters, c.Logging, c.Segment = Operator{}, Server{}, Meters{}, Logging{}, segment.Config{}
 		c.Compare = Compare{}
 		c.Clips.AllChannels = false
+		c.Record = Record{}
 		c.Channel.Name, c.Channel.Comment, c.Channel.ViewOffset = "", "", 0
 		c.Autocorrect = Autocorrect{}
 		c.Identify = Identify{}

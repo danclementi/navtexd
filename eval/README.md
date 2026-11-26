@@ -45,12 +45,26 @@ Every WAV in the clips folder is a case, named like the file. `eval\manifest.jso
 Every case runs with the program's default options (not the options the clip was recorded with), so the baseline does
 not depend on any one person's settings.
 
+## Clips that are not on this machine
+
+A case whose clip is not in the clips folder is not run; the report lists it ("baseline cases not run") and it does not
+count as a failure. `-update` keeps the baseline entries of cases it did not run; `-update -prune` on a full run drops
+them. So a machine with only some of the clips can still run the harness, and an update there cannot lose the entries
+of clips it does not have.
+
 ## Adding clips
 
 Keep the marginal ones: fades, weak signals, interference, other stations. A clip that decodes badly is worth more
 than ten that decode well. After adding a clip run `navtexeval.exe -only <name>`, look at the text, and
-`navtexeval.exe -only <name> -update` to store it (a partial update leaves the other cases alone; a full `-update`
-rebuilds the baseline). Commit `eval\baseline.json` and `eval\baseline\*.txt` with the change that moved them.
+`navtexeval.exe -only <name> -update` to store it (an update leaves the other cases alone). Commit `eval\baseline.json` and `eval\baseline\*.txt` with the change that moved them.
+
+## Mining recordings
+
+The record button (see the overview) saves hours of the post-down-converter signal. To find clips worth keeping, run
+each recording through the decoder (`navtex -in rec_....wav -channel 518 -centre 518000`, or the same with `-channel 490
+-centre 490000`) and look at where it unlocked, lost the carrier, found a carrier with no text, or printed many unreadable
+characters. Cut a minute or two around each such place as a clip (same format, with its .json) and add it as described
+above. The rate in the recording's .json is used for the replay, so a recording replays at its exact rate.
 
 ## Caveats
 

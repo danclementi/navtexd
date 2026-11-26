@@ -19,6 +19,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"strings"
 	"sync"
 	"text/tabwriter"
@@ -36,7 +37,8 @@ func main() {
 	var (
 		clips   = flag.String("clips", filepath.Join("navtex-data", "clips"), "directory of saved clips")
 		dir     = flag.String("dir", "eval", "directory with manifest.json, baseline.json and baseline/ (the decoded texts)")
-		update  = flag.Bool("update", false, "write the results of this run as the baseline")
+		update  = flag.Bool("update", false, "write the results of this run into the baseline (cases not run keep their entries)")
+		prune   = flag.Bool("prune", false, "with -update on a full run: drop the baseline entries of cases that were not run")
 		only    = flag.String("only", "", "run only the cases whose name contains this text")
 		jobs    = flag.Int("j", max(1, runtime.NumCPU()/2), "cases decoded at the same time")
 		textDir = flag.String("text", "", "also write the decoded text of every case into this directory")
@@ -51,6 +53,9 @@ func main() {
 	)
 	flag.Var(&sets, "set", "option=value applied to every case (repeatable), as for navtex -set")
 	flag.Parse()
+	if *prune && (!*update || *only != "") {
+		fatal(fmt.Errorf("-prune goes with -update on a full run (no -only)"))
+	}
 	if *update && len(sets) > 0 {
 		fatal(fmt.Errorf("-update with -set would store a baseline that is not the program's own settings"))
 	}
@@ -69,6 +74,17 @@ func main() {
 			cases = append(cases, c)
 		}
 	}
+	// a case whose clip is not on this machine is not run (the baseline keeps its entry for a machine that has it)
+	var missing []string
+	present := cases[:0:0]
+	for _, c := range cases {
+		if _, err := os.Stat(filepath.Join(*clips, c.Clip)); err != nil {
+			missing = append(missing, c.Name)
+			continue
+		}
+		present = append(present, c)
+	}
+	cases = present
 	if len(cases) == 0 {
 		fatal(fmt.Errorf("no cases (clips in %s)", *clips))
 	}
@@ -165,6 +181,24 @@ func main() {
 	if len(sets) > 0 {
 		fmt.Printf("with -set %s\n", strings.Join(sets, " -set "))
 	}
+	known := map[string]bool{}
+	for _, c := range all {
+		known[c.Name] = true
+	}
+	var gone []string // baseline cases with no clip here and no manifest entry
+	for name := range base.Cases {
+		if !known[name] {
+			gone = append(gone, name)
+		}
+	}
+	sort.Strings(gone)
+	if n := len(missing) + len(gone); n > 0 && *only == "" {
+		fmt.Printf("%d baseline cases not run, their clips are not in %s:", n, *clips)
+		for _, m := range append(missing, gone...) {
+			fmt.Printf("\n    %s", m)
+		}
+		fmt.Println()
+	}
 	for _, d := range details {
 		fmt.Println("\n" + d)
 	}
@@ -185,7 +219,7 @@ func main() {
 				fatal(fmt.Errorf("not updating the baseline: %v", o.err))
 			}
 		}
-		if *only == "" { // a full run replaces the baseline, a partial one only its own cases
+		if *prune { // only a full run may drop entries; without -prune every entry stays
 			base.Cases = map[string]eval.Result{}
 		}
 		for i, c := range cases {

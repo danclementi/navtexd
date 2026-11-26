@@ -192,7 +192,7 @@
     const r = $("role");
     r.textContent = admin ? (h && h.remote ? "admin (remote)" : "admin") : "view only";
     r.className = "pill " + (admin ? "ok" : "");
-    document.querySelectorAll("#chlines select, #chlines input, #chlines .b-resync, #chlines .b-restart, .specgrp input, .m-lock, .m-sync, #b-clip").forEach((el) => { el.disabled = !admin; });
+    document.querySelectorAll("#chlines select, #chlines input, #chlines .b-resync, #chlines .b-restart, .specgrp input, .m-lock, .m-sync, #b-clip, #b-rec").forEach((el) => { el.disabled = !admin; });
     // a viewer outside the local network may be offered a login (server.remote_admin); an administrator who logged in that way can log out
     const canLogin = !!(h && h.can_login);
     $("b-showlogin").hidden = !canLogin;
@@ -712,7 +712,7 @@
     note.hidden = true; $("opt-bar").hidden = false; $("opt-hint").hidden = false;
     try { const sj = await api("GET", "/api/settings"); fields = sj.fields; optHist = sj.history || []; } catch (e) { note.hidden = false; note.textContent = e.message; return; }
     if (seq !== optSeq) return; // a newer load of this page has started (two at once would each add the pages)
-    const title = { operator: "Operator and position", identify: "Station identification", input: "Input source", "input.device": "Audio input (sound card or virtual audio cable)", "input.hpsdr": "Radio (OpenHPSDR, Protocol 1 or 2)", "input.sdrconnect": "SDRplay RSP (through SDRconnect)", "input.spyserver": "Airspy HF+ (through SpyServer)", "input.stdin": "Raw stream (standard input)", "input.file": "WAV file", channel: "Channel", ddc: "Down-converter", decoder: "Decoder", receiver: "Receiver (FSK demodulator)", segment: "Message segmentation", logging: "Logging", autocorrect: "Word autocorrection", meters: "Meters and spectrum", server: "Network server", output: "Output (command line)", clips: "Audio clips", compare: "Compare two channels (saves a clip when their messages differ)" };
+    const title = { operator: "Operator and position", identify: "Station identification", input: "Input source", "input.device": "Audio input (sound card or virtual audio cable)", "input.hpsdr": "Radio (OpenHPSDR, Protocol 1 or 2)", "input.sdrconnect": "SDRplay RSP (through SDRconnect)", "input.spyserver": "Airspy HF+ (through SpyServer)", "input.stdin": "Raw stream (standard input)", "input.file": "WAV file", channel: "Channel", ddc: "Down-converter", decoder: "Decoder", receiver: "Receiver (FSK demodulator)", segment: "Message segmentation", logging: "Logging", autocorrect: "Word autocorrection", meters: "Meters and spectrum", server: "Network server", output: "Output (command line)", clips: "Audio clips", record: "Recording of the signal after the down-converter (the record button)", compare: "Compare two channels (saves a clip when their messages differ)" };
     const nameOf = (p, d) => { const f = fields.find((x) => x.path === p); return (f && String(f.value).trim()) || d; };
     const pages = [
       ["station", "Station", ["operator", "identify"]],
@@ -721,7 +721,7 @@
       ["logging", "Logging", ["logging", "autocorrect"]],
       ["display", "Display", ["meters"]],
       ["scheduler", "Scheduler", ["scheduler"]],
-      ["clips", "Clips and comparison", ["clips", "compare"]],
+      ["clips", "Clips, recording and comparison", ["clips", "record", "compare"]],
       ["network", "Network", ["server"]],
       ["cli", "Command line", ["output"]],
     ];
