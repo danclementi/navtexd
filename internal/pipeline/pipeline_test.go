@@ -163,6 +163,7 @@ func TestTextTimestamps(t *testing.T) {
 
 func testCfg(chHz float64) config.Config {
 	c := config.Default()
+	c.Receiver.TimingMetric = -1 // the vectors come from the Python reference (discriminator timing)
 	c.Channel.FrequencyHz = chHz
 	return c
 }

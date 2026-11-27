@@ -925,7 +925,7 @@ var liveFields = []string{
 	"operator.", "identify.", "logging.", "compare.", "record.", "clips.all_channels", "autocorrect.", "meters.", "segment.", "channel.name", "channel.comment", "decoder.", "input.device.autotune", "input.device.manual_carrier_hz", "input.device.notch_hz", "input.device.notch_width_hz", "input.hpsdr.notch_hz", "input.hpsdr.notch_width_hz", "input.sdrconnect.notch_hz", "input.sdrconnect.notch_width_hz", "input.spyserver.notch_hz", "input.spyserver.notch_width_hz", "input.stdin.notch_hz", "input.stdin.notch_width_hz", "input.file.notch_hz", "input.file.notch_width_hz", "input.hpsdr.autotune",
 	"input.hpsdr.manual_carrier_hz", "input.sdrconnect.autotune", "input.sdrconnect.manual_carrier_hz", "input.spyserver.autotune", "input.spyserver.manual_carrier_hz", "channel.view_offset_hz", "input.stdin.autotune", "input.stdin.manual_carrier_hz", "input.file.autotune", "input.file.manual_carrier_hz",
 	"receiver.demod.presence_db", "receiver.demod.presence_offset_hz", "receiver.demod.timing_gain",
-	"receiver.demod.timing_confidence", "receiver.demod.timing_lost_blocks",
+	"receiver.demod.timing_confidence", "receiver.demod.timing_lost_blocks", "receiver.demod.timing_metric",
 	"receiver.blanker_threshold", "receiver.search_", "receiver.lose_carrier_after_s", "receiver.track_",
 }
 
@@ -1015,7 +1015,7 @@ func restartNeededSingle(a, b Config) bool {
 		blank := r.BlankK > 0
 		r.BlankK, r.SearchHz, r.SearchWinS, r.SearchHopS, r.MinContrast, r.LoseAfterS, r.VerifyS, r.VerifyVetoHz = 0, 0, 0, 0, 0, 0, 0, 0
 		r.TrackWindow, r.TrackMinEach, r.TrackMinTotal, r.TrackInterval, r.TrackGain, r.TrackMaxStep, r.TrackMaxExcur = 0, 0, 0, 0, 0, 0, 0
-		r.PresentDB, r.PresentOff, r.Alpha, r.ConfThr, r.MaxLost = 0, 0, 0, 0, 0
+		r.PresentDB, r.PresentOff, r.Alpha, r.ConfThr, r.MaxLost, r.TimingMetric = 0, 0, 0, 0, 0, 0
 		if blank {
 			r.BlankK = 1 // only whether blanking is on matters
 		}

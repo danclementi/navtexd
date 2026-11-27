@@ -48,30 +48,39 @@ func timingPhase(t *testing.T, d *Demod, x []complex128, delay int) float64 {
 	return math.Mod(math.Atan2(ss, sc)/(2*math.Pi)*40+40, 40)
 }
 
+// refParams are the default parameters with the symbol timing read from the discriminator, as in the Python reference
+// the golden vectors come from.
+func refParams(fs float64) Params {
+	p := DefaultParams(fs)
+	p.TimingMetric = -1
+	return p
+}
+
 // Read from the tone bands the symbol timing is the same as from the discriminator, to within a couple of samples.
 func TestToneTimingAgreesWithDiscriminator(t *testing.T) {
 	x, _ := synFSK(10, 25, 3000, 1)
-	a := NewDemod(DefaultParams(4000), 10)
+	a := NewDemod(refParams(4000), 10)
 	b := NewDemod(DefaultParams(4000), 10)
-	b.SetToneTiming(true)
 	pa, pb := timingPhase(t, a, x, 0), timingPhase(t, b, x, 0)
 	if d := math.Abs(math.Mod(pa-pb+60, 40) - 20); d > 2 {
 		t.Errorf("timing %.1f samples (discriminator) against %.1f (tone bands)", pa, pb)
 	}
 }
 
-func TestReceiverNotchSwitchesToneTiming(t *testing.T) {
+// The tone bands are the default; timing_metric = -1 selects the discriminator, whatever the notch does.
+func TestToneTimingIsTheDefault(t *testing.T) {
 	r := NewReceiver(DefaultReceiverConfig(4000))
-	if r.Demod().ToneTiming() {
-		t.Error("tone timing on without a notch")
+	if !r.Demod().ToneTiming() {
+		t.Error("tone timing is not the default")
 	}
 	r.SetNotch(0, 40)
 	if !r.Demod().ToneTiming() {
-		t.Error("tone timing not on with the notch on")
+		t.Error("tone timing off with the notch on")
 	}
-	r.SetNotch(0, 0)
-	if r.Demod().ToneTiming() {
-		t.Error("tone timing still on with the notch off")
+	c := DefaultReceiverConfig(4000)
+	c.TimingMetric = -1
+	if NewReceiver(c).Demod().ToneTiming() {
+		t.Error("timing_metric = -1 does not select the discriminator")
 	}
 }
 

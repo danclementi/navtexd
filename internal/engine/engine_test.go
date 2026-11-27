@@ -65,6 +65,7 @@ func drive(e *Engine, src iq.Source, block int, hook func(now float64)) {
 
 func cfg518() config.Config {
 	c := config.Default()
+	c.Receiver.TimingMetric = -1 // the vectors come from the Python reference (discriminator timing)
 	c.Channel.FrequencyHz = 518000
 	return c
 }

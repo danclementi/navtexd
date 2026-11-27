@@ -3,7 +3,7 @@
  "cases": {
   "clip_20261003T081712Z_517000Hz": {
    "seconds": 70,
-   "chars": 207,
+   "chars": 219,
    "unreadable": 22,
    "messages": 0,
    "locked_symbols": 6999,
@@ -12,8 +12,8 @@
    "locks": 3,
    "unlocks": 2,
    "blanked_pct": 0,
-   "text_hash": "1d1b602c6f4f",
-   "text_runes": 271
+   "text_hash": "415790e9cc2e",
+   "text_runes": 264
   },
   "clip_20261012T021302Z_515000Hz": {
    "seconds": 70,
@@ -45,8 +45,8 @@
   },
   "clip_20261013T064154Z_517000Hz": {
    "seconds": 150,
-   "chars": 670,
-   "unreadable": 61,
+   "chars": 672,
+   "unreadable": 57,
    "messages": 0,
    "locked_symbols": 14300,
    "carrier_found_s": 4.8,
@@ -54,8 +54,8 @@
    "locks": 2,
    "unlocks": 2,
    "blanked_pct": 0.16,
-   "text_hash": "4e64b1a92ebe",
-   "text_runes": 817
+   "text_hash": "99a4b8643601",
+   "text_runes": 821
   },
   "clip_20261029T031958Z_500000Hz": {
    "seconds": 130,
@@ -74,22 +74,22 @@
   },
   "clip_20261029T063941Z_500000Hz": {
    "seconds": 130,
-   "chars": 382,
-   "unreadable": 60,
+   "chars": 381,
+   "unreadable": 46,
    "messages": 0,
-   "locked_symbols": 11699,
+   "locked_symbols": 11799,
    "carrier_found_s": 20.5,
    "first_lock_s": 33.6,
    "locks": 1,
    "unlocks": 1,
    "blanked_pct": 0.54,
-   "text_hash": "498e5c30b7a7",
-   "text_runes": 473
+   "text_hash": "d84e696ef8b9",
+   "text_runes": 470
   },
   "clip_20261029T081046Z_500000Hz": {
    "seconds": 130,
-   "chars": 648,
-   "unreadable": 10,
+   "chars": 647,
+   "unreadable": 9,
    "messages": 1,
    "message_ids": "BA14",
    "locked_symbols": 12999,
@@ -98,13 +98,13 @@
    "locks": 3,
    "unlocks": 3,
    "blanked_pct": 0.26,
-   "text_hash": "5476d0e45aad",
-   "text_runes": 809
+   "text_hash": "620b8816e6c6",
+   "text_runes": 808
   },
   "clip_20261029T221334Z_500000Hz": {
    "seconds": 130,
-   "chars": 426,
-   "unreadable": 4,
+   "chars": 427,
+   "unreadable": 5,
    "messages": 0,
    "locked_symbols": 13000,
    "carrier_found_s": 5.5,
@@ -112,8 +112,8 @@
    "locks": 1,
    "unlocks": 1,
    "blanked_pct": 0,
-   "text_hash": "6f7c1bf2e00d",
-   "text_runes": 587
+   "text_hash": "57d1ff3cb066",
+   "text_runes": 588
   },
   "clip_20261030T100952Z_500000Hz": {
    "seconds": 130,
@@ -131,17 +131,17 @@
   },
   "clip_20261113T105558Z_500000Hz": {
    "seconds": 70,
-   "chars": 352,
-   "unreadable": 121,
+   "chars": 196,
+   "unreadable": 52,
    "messages": 0,
-   "locked_symbols": 6900,
+   "locked_symbols": 6999,
    "carrier_found_s": 7.5,
-   "first_lock_s": 21.6,
+   "first_lock_s": 42.5,
    "locks": 1,
    "unlocks": 1,
    "blanked_pct": 8.63,
-   "text_hash": "5fd169ca2507",
-   "text_runes": 386
+   "text_hash": "ef0feb868f86",
+   "text_runes": 226
   },
   "clip_20261121T171148Z_500000Hz": {
    "seconds": 70,
@@ -176,7 +176,7 @@
    "chars": 89,
    "unreadable": 2,
    "messages": 0,
-   "locked_symbols": 7000,
+   "locked_symbols": 6999,
    "carrier_found_s": 4.8,
    "first_lock_s": 31.7,
    "locks": 1,
@@ -215,8 +215,8 @@
   },
   "clip_20261126T184117Z_500000Hz": {
    "seconds": 70,
-   "chars": 300,
-   "unreadable": 8,
+   "chars": 301,
+   "unreadable": 9,
    "messages": 0,
    "locked_symbols": 6999,
    "carrier_found_s": 5.5,
@@ -224,8 +224,8 @@
    "locks": 1,
    "unlocks": 1,
    "blanked_pct": 0.04,
-   "text_hash": "3a58fd8c77c4",
-   "text_runes": 379
+   "text_hash": "b05f20a382b9",
+   "text_runes": 380
   },
   "clip_20261126T184117Z_500000Hz+notch10": {
    "seconds": 70,
@@ -257,8 +257,8 @@
   },
   "clip_20261126T184117Z_500000Hz+notch40": {
    "seconds": 70,
-   "chars": 316,
-   "unreadable": 36,
+   "chars": 315,
+   "unreadable": 35,
    "messages": 0,
    "locked_symbols": 7000,
    "carrier_found_s": 5.5,
@@ -266,13 +266,13 @@
    "locks": 1,
    "unlocks": 1,
    "blanked_pct": 0.05,
-   "text_hash": "2fb15d87ed12",
-   "text_runes": 394
+   "text_hash": "924ab873c1b6",
+   "text_runes": 393
   },
   "clip_20261126T234920Z_ch1_518000Hz": {
    "seconds": 160,
-   "chars": 295,
-   "unreadable": 47,
+   "chars": 296,
+   "unreadable": 48,
    "messages": 0,
    "locked_symbols": 8100,
    "carrier_found_s": 48.3,
@@ -280,79 +280,79 @@
    "locks": 1,
    "unlocks": 1,
    "blanked_pct": 0.58,
-   "text_hash": "5a31a0081a9d",
-   "text_runes": 359
+   "text_hash": "fb1585e779c0",
+   "text_runes": 360
   },
   "clip_20261126T234920Z_ch3_518000Hz": {
    "seconds": 160,
    "chars": 313,
-   "unreadable": 29,
+   "unreadable": 30,
    "messages": 0,
-   "locked_symbols": 7400,
+   "locked_symbols": 7600,
    "carrier_found_s": 45.4,
    "first_lock_s": 57.8,
    "locks": 1,
    "unlocks": 1,
    "blanked_pct": 0.2,
-   "text_hash": "2f2146b5c443",
+   "text_hash": "871db3b33ce9",
    "text_runes": 375
   },
   "clip_20261127T001940Z_ch1_518000Hz": {
    "seconds": 450,
-   "chars": 1975,
-   "unreadable": 306,
+   "chars": 1966,
+   "unreadable": 285,
    "messages": 1,
    "message_ids": "BE72",
-   "locked_symbols": 44200,
+   "locked_symbols": 39500,
    "carrier_found_s": 8,
    "first_lock_s": 8,
    "locks": 6,
    "unlocks": 4,
    "blanked_pct": 0.09,
-   "text_hash": "ab8d9ce874fe",
-   "text_runes": 2397
+   "text_hash": "046eafd1355f",
+   "text_runes": 2393
   },
   "clip_20261127T001940Z_ch3_518000Hz": {
    "seconds": 450,
-   "chars": 1563,
-   "unreadable": 8,
+   "chars": 1559,
+   "unreadable": 4,
    "messages": 2,
    "message_ids": "CE36 CE94",
-   "locked_symbols": 38400,
+   "locked_symbols": 35400,
    "carrier_found_s": 8.3,
    "first_lock_s": 37.2,
    "locks": 3,
    "unlocks": 2,
    "blanked_pct": 0.07,
-   "text_hash": "ff30d2685340",
-   "text_runes": 1984
+   "text_hash": "d037fb25f966",
+   "text_runes": 1980
   },
   "clip_20261127T012400Z_ch2_490000Hz": {
    "seconds": 450,
-   "chars": 359,
-   "unreadable": 10,
+   "chars": 360,
+   "unreadable": 12,
    "messages": 0,
-   "locked_symbols": 11300,
+   "locked_symbols": 10300,
    "carrier_found_s": 366.2,
    "first_lock_s": 378.3,
    "locks": 1,
    "unlocks": 1,
    "blanked_pct": 1.81,
-   "text_hash": "71c8014084cf",
-   "text_runes": 450
+   "text_hash": "05aba104e9d5",
+   "text_runes": 451
   },
   "clip_20261127T012400Z_ch4_490000Hz": {
    "seconds": 450,
-   "chars": 399,
+   "chars": 398,
    "unreadable": 21,
    "messages": 0,
-   "locked_symbols": 30199,
+   "locked_symbols": 30899,
    "carrier_found_s": 20.6,
    "first_lock_s": 375.7,
    "locks": 1,
    "unlocks": 1,
    "blanked_pct": 2.8,
-   "text_hash": "7e36f33d9e9d",
+   "text_hash": "662a8aaa9d37",
    "text_runes": 496
   },
   "clip_20261127T040100Z_ch2_490000Hz": {
@@ -374,7 +374,7 @@
    "chars": 0,
    "unreadable": 0,
    "messages": 0,
-   "locked_symbols": 900,
+   "locked_symbols": 1200,
    "carrier_found_s": 53.7,
    "first_lock_s": -1,
    "locks": 0,
@@ -386,7 +386,7 @@
   "clip_20261127T041230Z_ch1_518000Hz": {
    "seconds": 285,
    "chars": 1340,
-   "unreadable": 1,
+   "unreadable": 2,
    "messages": 2,
    "message_ids": "BA20 BE73",
    "locked_symbols": 26399,
@@ -395,38 +395,38 @@
    "locks": 4,
    "unlocks": 3,
    "blanked_pct": 0.36,
-   "text_hash": "cb2392a514bd",
+   "text_hash": "ce0009d7e215",
    "text_runes": 1648
   },
   "clip_20261127T041230Z_ch3_518000Hz": {
    "seconds": 285,
-   "chars": 1087,
-   "unreadable": 40,
+   "chars": 1076,
+   "unreadable": 31,
    "messages": 1,
    "message_ids": "BA20",
    "locked_symbols": 22200,
    "carrier_found_s": 8.3,
    "first_lock_s": 8.3,
-   "locks": 5,
-   "unlocks": 5,
+   "locks": 4,
+   "unlocks": 4,
    "blanked_pct": 0.3,
-   "text_hash": "29c2eec168c8",
-   "text_runes": 1333
+   "text_hash": "fed565669bd5",
+   "text_runes": 1319
   },
   "interference_test": {
    "seconds": 855.3,
-   "chars": 1187,
+   "chars": 1209,
    "unreadable": 189,
-   "messages": 2,
-   "message_ids": "GA86 GA86",
-   "locked_symbols": 85500,
+   "messages": 3,
+   "message_ids": "GA86 GA86 GA86",
+   "locked_symbols": 85400,
    "carrier_found_s": 4.8,
    "first_lock_s": 185.7,
    "locks": 8,
    "unlocks": 8,
    "blanked_pct": 0,
-   "text_hash": "698ca05c6c01",
-   "text_runes": 1297
+   "text_hash": "2f3b1f5bc20b",
+   "text_runes": 1323
   },
   "interference_test+notch20": {
    "seconds": 855.3,

@@ -119,7 +119,7 @@ func TestDemodGolden(t *testing.T) {
 			wantLock := testvec.Bytes(t, name+"_518_lock.u8")
 			wantNarrow := testvec.C64(t, name+"_518_narrow.c64")
 
-			d := NewDemod(DefaultParams(ch.Fs2), ch.F0Refined)
+			d := NewDemod(refParams(ch.Fs2), ch.F0Refined)
 			d.KeepNarrowOutput = true
 			syms := feedDemod(d, xb, 4096)
 			if e := relRMS(d.Narrow, wantNarrow); e > 1e-6 {
@@ -153,9 +153,9 @@ func TestDemodBlockInvariance(t *testing.T) {
 	testvec.JSON(t, "usb_real.json", &m)
 	ch := m.Channels["518000"]
 	xb := to128(testvec.C64(t, "usb_real_518_blanked.c64"))
-	ref := feedDemod(NewDemod(DefaultParams(ch.Fs2), ch.F0Refined), xb, 65536)
+	ref := feedDemod(NewDemod(refParams(ch.Fs2), ch.F0Refined), xb, 65536)
 	for _, b := range []int{1, 13, 4096, 100003} {
-		got := feedDemod(NewDemod(DefaultParams(ch.Fs2), ch.F0Refined), xb, b)
+		got := feedDemod(NewDemod(refParams(ch.Fs2), ch.F0Refined), xb, b)
 		if !reflect.DeepEqual(got, ref) {
 			t.Fatalf("block size %d differs", b)
 		}
@@ -171,7 +171,7 @@ func TestEndToEndSoft(t *testing.T) {
 			ch := m.Channels["518000"]
 			b := NewBlanker(ch.Fs2, 6.0)
 			xb := feedBlanker(b, goDDC(t, name, m), 5000)
-			syms := feedDemod(NewDemod(DefaultParams(ch.Fs2), ch.F0Refined), xb, 5000)
+			syms := feedDemod(NewDemod(refParams(ch.Fs2), ch.F0Refined), xb, 5000)
 			wantSoft := testvec.F32(t, name+"_518_soft.f32")
 			wantLock := testvec.Bytes(t, name+"_518_lock.u8")
 			if len(syms) != len(wantSoft) {

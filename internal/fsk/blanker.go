@@ -17,8 +17,9 @@ type Blanker struct {
 	over     []bool       // over[i] for x[i], known for i < len(over)
 	prevOver bool         // over flag of the last emitted sample
 	out      []complex128
-	Blanked  int64 // samples zeroed so far
-	Total    int64 // samples emitted so far
+	mask     []bool // mask[i] says whether out[i] was zeroed
+	Blanked  int64  // samples zeroed so far
+	Total    int64  // samples emitted so far
 }
 
 // NewBlanker creates a blanker for sample rate fs. k <= 0 disables blanking (pass-through, no delay).
@@ -68,12 +69,14 @@ func (b *Blanker) emit(n int, last bool) {
 			panic("blanker: lookahead missing")
 		}
 		v := b.x[i]
-		if b.prevOver || b.over[i] || next {
+		zero := b.prevOver || b.over[i] || next
+		if zero {
 			v = 0
 			b.Blanked++
 		}
 		b.prevOver = b.over[i]
 		b.out = append(b.out, v)
+		b.mask = append(b.mask, zero)
 	}
 	b.Total += int64(n)
 	b.x = append(b.x[:0], b.x[n:]...)
@@ -82,7 +85,7 @@ func (b *Blanker) emit(n int, last bool) {
 
 // Process consumes in and returns the samples that are ready. The result is valid until the next call.
 func (b *Blanker) Process(in []complex128) []complex128 {
-	b.out = b.out[:0]
+	b.out, b.mask = b.out[:0], b.mask[:0]
 	if b.k <= 0 {
 		b.Total += int64(len(in))
 		return append(b.out, in...)
@@ -99,7 +102,7 @@ func (b *Blanker) Process(in []complex128) []complex128 {
 
 // Flush processes the final partial block and returns everything that is still held back.
 func (b *Blanker) Flush() []complex128 {
-	b.out = b.out[:0]
+	b.out, b.mask = b.out[:0], b.mask[:0]
 	if b.k <= 0 {
 		return b.out
 	}
@@ -109,6 +112,12 @@ func (b *Blanker) Flush() []complex128 {
 	b.emit(len(b.x), true)
 	return b.out
 }
+
+// Active reports whether blanking is on (a threshold above 0); otherwise the blanker passes samples straight through.
+func (b *Blanker) Active() bool { return b.k > 0 }
+
+// Mask says, for each sample the last Process or Flush returned, whether it was zeroed. Valid until the next call.
+func (b *Blanker) Mask() []bool { return b.mask }
 
 // BlankedFraction returns the fraction of emitted samples that were zeroed.
 func (b *Blanker) BlankedFraction() float64 {

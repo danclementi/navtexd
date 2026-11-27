@@ -19,6 +19,7 @@ type Params struct {
 	Alpha        float64 `json:"timing_gain" doc:"Gain of the first-order symbol-timing tracker (0..1)"`
 	ConfThr      float64 `json:"timing_confidence" doc:"Timing confidence needed to lock and stay locked"`
 	MaxLost      int     `json:"timing_lost_blocks" doc:"Consecutive bad blocks before timing lock is dropped"`
+	TimingMetric int     `json:"timing_metric" doc:"Where the symbol timing is read from: 0 = the energy in the mark and space tone bands (the default); -1 = the discriminator of the signal around the carrier (the original method of the Python reference)"`
 }
 
 func DefaultParams(fs float64) Params {
@@ -75,7 +76,6 @@ type Demod struct {
 	main, hi, lo     *arm
 	mk, sp           *arm    // tone-band filters at the mark and space frequencies (the timing metric while toneTiming is on)
 	toneShift        float64 // samples to add to the timing read from the tone bands: filter delays and the metric's own offset
-	toneTiming       bool
 	f0               float64
 	n                int64 // samples consumed
 	prev             complex128
@@ -124,7 +124,7 @@ func NewDemod(p Params, f0 float64) *Demod {
 // SetLive changes the settings that need no redesign of the filters or timing blocks: presence threshold and
 // comparison-band distance, timing gain, confidence and lost-block count.
 func (d *Demod) SetLive(p Params) {
-	d.p.PresentDB, d.p.Alpha, d.p.ConfThr, d.p.MaxLost = p.PresentDB, p.Alpha, p.ConfThr, p.MaxLost
+	d.p.PresentDB, d.p.Alpha, d.p.ConfThr, d.p.MaxLost, d.p.TimingMetric = p.PresentDB, p.Alpha, p.ConfThr, p.MaxLost, p.TimingMetric
 	if p.PresentOff != d.p.PresentOff {
 		d.p.PresentOff = p.PresentOff
 		d.SetF0(d.f0)
@@ -158,14 +158,11 @@ func (d *Demod) SetF0(f0 float64) {
 	d.sp.mix.SetShift(d.p.Fs, f0-d.p.ShiftHz/2)
 }
 
-// SetToneTiming chooses where the symbol timing is read from. Off (the default), it comes from the discriminator
-// of the signal around the carrier. On, it comes from the energy in the mark and space bands alone. A notch filter
-// between the tones changes the shape of the transitions the discriminator sees, which moves the timing it finds by
-// up to half a symbol; the tone bands are hardly touched by it. The Receiver switches this on while its notch is on.
-func (d *Demod) SetToneTiming(on bool) { d.toneTiming = on }
-
-// ToneTiming reports whether the symbol timing is read from the tone bands.
-func (d *Demod) ToneTiming() bool { return d.toneTiming }
+// ToneTiming reports whether the symbol timing is read from the energy in the mark and space tone bands (the default),
+// not from the discriminator of the signal around the carrier (Params.TimingMetric < 0, the original method). The tone
+// bands are hardly touched by a notch filter between the tones, which moves the timing the discriminator finds by up to
+// half a symbol, and on the saved clips they gave equal or fewer unreadable characters on every one.
+func (d *Demod) ToneTiming() bool { return d.p.TimingMetric >= 0 }
 
 func clip(x, lim float64) float64 { return math.Max(-lim, math.Min(lim, x)) }
 
@@ -200,7 +197,7 @@ func (d *Demod) Process(in []complex128) []Symbol {
 		f := cmplx.Phase(z) * fs / (2 * math.Pi)
 		fn := clip(f/(d.p.ShiftHz/2), 1.5)
 		u := cmplx.Abs(z) * fn * fn
-		if d.toneTiming {
+		if d.ToneTiming() {
 			// the weight of the difference between the tone energies: it dips to zero where one tone gives way to the other
 			pm := real(mm[i])*real(mm[i]) + imag(mm[i])*imag(mm[i])
 			ps := real(ss[i])*real(ss[i]) + imag(ss[i])*imag(ss[i])
@@ -223,7 +220,7 @@ func (d *Demod) endBlock() {
 	p := d.p
 	conf := cmplx.Abs(d.zc) / (d.su + 1e-12)
 	x := -cmplx.Phase(d.zc) / (2 * math.Pi) * d.sps
-	if d.toneTiming {
+	if d.ToneTiming() {
 		x += d.toneShift
 	}
 	tau := x - d.sps*math.Floor(x/d.sps)

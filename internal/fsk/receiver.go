@@ -45,6 +45,7 @@ type F0Change struct {
 type Receiver struct {
 	cfg     ReceiverConfig
 	notch   *Notch // manual band-stop for an interfering carrier, before everything else; off by default
+	notch2  *Notch // the same notch, applied to the signal after the blanker has zeroed its impulses (see front)
 	blanker *Blanker
 	demod   *Demod
 	search  *CarrierSearch
@@ -52,6 +53,13 @@ type Receiver struct {
 	// OnNotched, if set, is given every block of the signal after the notch filter (only while the notch is on).
 	OnNotched func(x []complex128)
 
+	// state of front: the raw samples not yet released, the blanker's verdict on the notched samples, and counters
+	raw        []complex128 // input samples from index fwd on, waiting for the blanker's verdict
+	rawOut     []complex128
+	mk         []bool // mk[i]: the blanker zeroed notched sample mkStart+i
+	fwd        int64  // raw samples released so far
+	nE         int64  // notched samples the blanker has emitted so far
+	mkStart    int64
 	win        []complex128 // recent blanked samples for the carrier search
 	haveCarr   bool
 	nIn        int64 // blanked samples passed to the demod
@@ -72,6 +80,7 @@ func NewReceiver(cfg ReceiverConfig) *Receiver {
 	return &Receiver{
 		cfg:     cfg,
 		notch:   NewNotch(cfg.Fs),
+		notch2:  NewNotch(cfg.Fs),
 		blanker: NewBlanker(cfg.Fs, cfg.BlankK),
 		demod:   NewDemod(cfg.Params, 0),
 		search:  NewCarrierSearch(cfg.Fs, cfg.ShiftHz, cfg.SearchHz),
@@ -144,15 +153,74 @@ func (r *Receiver) setF0(f0 float64, search bool) {
 
 // Process consumes DDC output and returns soft symbols (valid until the next call).
 func (r *Receiver) Process(in []complex128) []Symbol {
-	return r.run(r.blanker.Process(r.filterNotch(in)), false)
+	return r.run(r.front(in), false)
+}
+
+// front is the notch and the impulse blanker together. The notch is the unit impulse minus a low-pass: a noise impulse
+// reaches its output with a long, opposite low-pass tail, so zeroing the impulse there (the old order) leaves the tail
+// and puts the notched interferer back (2 impulses a second took a notch from 51 dB to 4 dB). The impulses are
+// therefore found on the notched signal, where a strong carrier no longer hides them, but zeroed in the raw
+// signal, which then goes through the notch again. The blanker delays its verdict by up to half a second, so the raw
+// samples wait in r.raw; notched sample j comes from raw sample j-Delay. With the notch off all this reduces to
+// blanking the raw signal, as before. With the blanker off the notched signal is passed on as it is.
+func (r *Receiver) front(in []complex128) []complex128 {
+	n := r.filterNotch(in)
+	if !r.blanker.Active() {
+		return n
+	}
+	r.raw = append(r.raw, in...)
+	b := r.blanker.Process(n)
+	r.mk = append(r.mk, r.blanker.Mask()...)
+	r.nE += int64(len(b))
+	return r.release()
+}
+
+// release passes on the raw samples whose impulses are known, zeroed where the blanker zeroed the notched sample they
+// are the centre of, through the second notch.
+func (r *Receiver) release() []complex128 {
+	m := int64(r.notch.Delay())
+	upto := max(r.nE-m, r.fwd)
+	cnt := int(upto - r.fwd)
+	blk := r.rawOut[:0]
+	for t := 0; t < cnt; t++ {
+		v := r.raw[t]
+		if j := r.fwd + int64(t) + m - r.mkStart; j >= 0 && j < int64(len(r.mk)) && r.mk[j] {
+			v = 0
+		}
+		blk = append(blk, v)
+	}
+	r.rawOut = blk
+	r.raw = append(r.raw[:0], r.raw[cnt:]...)
+	r.fwd = upto
+	if k := r.fwd - r.mkStart; k > 0 { // no verdict below fwd is needed again
+		k = min(k, int64(len(r.mk)))
+		r.mk = append(r.mk[:0], r.mk[k:]...)
+		r.mkStart += k
+	}
+	return r.notch2.Process(blk)
 }
 
 // Flush ends the stream and releases the remaining symbols.
 func (r *Receiver) Flush() []Symbol {
-	if d := r.notch.Delay(); d > 0 { // the notch holds back its last d samples: push them out
-		r.blanker.Process(r.filterNotch(make([]complex128, d)))
+	d := r.notch.Delay() // the notch holds back its last d samples: push them out with zeros
+	var xb []complex128
+	if !r.blanker.Active() {
+		if d > 0 {
+			xb = append(xb, r.filterNotch(make([]complex128, d))...)
+		}
+		return r.run(xb, true)
 	}
-	return r.run(r.blanker.Flush(), true)
+	if d > 0 {
+		xb = append(xb, r.front(make([]complex128, d))...)
+	}
+	z := r.blanker.Flush()
+	r.mk = append(r.mk, r.blanker.Mask()...)
+	r.nE += int64(len(z))
+	xb = append(xb, r.release()...)
+	if d > 0 {
+		xb = append(xb, r.notch2.Process(make([]complex128, d))...)
+	}
+	return r.run(xb, true)
 }
 
 // SetNotch places the notch filter on an interfering carrier: hz is its frequency from the centre of the receiver
@@ -161,7 +229,7 @@ func (r *Receiver) Flush() []Symbol {
 // which the symbol timing tracker takes up again within a second.
 func (r *Receiver) SetNotch(hz, width float64) {
 	r.notch.Set(hz, width)
-	r.demod.SetToneTiming(r.notch.On()) // the notch bends the transitions the timing is normally read from
+	r.notch2.Set(hz, width)
 }
 
 // Notch returns the notch filter (its parameters and delay).
