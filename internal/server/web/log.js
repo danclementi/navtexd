@@ -733,7 +733,7 @@
     if (await advanceIfGone()) return;
     select(L.selId, true);
   }
-  // "next after station" (Review): a record that an edit took out of the list being reviewed is left like a deleted one,
+  // "advance on removal" (Review): a record that an edit took out of the list being reviewed is left like a deleted one,
   // the next record in the direction of travel is shown (or the end of the list)
   const ADV = "nx-review-advance";
   $("rv-adv").checked = localStorage.getItem(ADV) === "1";
