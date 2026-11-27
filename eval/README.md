@@ -66,6 +66,11 @@ each recording through the decoder (`navtex -in rec_....wav -channel 518 -centre
 characters. Cut a minute or two around each such place as a clip (same format, with its .json) and add it as described
 above. The rate in the recording's .json is used for the replay, so a recording replays at its exact rate.
 
+A recording's .json also holds the receiver and decoder settings the live decoder used (the search range of that
+channel, for one). `navtex -in rec_....wav -saved ...` and `navtexeval -saved` apply them, so a replay behaves as the
+live channel did; without `-saved` the defaults are used, which is what the baseline is made with (`-update` refuses
+`-saved`). Replay whole hours that way, not just clips: some false carriers appear only after a long history.
+
 ## Caveats
 
 * The baseline was made on one machine. If a first run on another computer reports `changed` everywhere, the

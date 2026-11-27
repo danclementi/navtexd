@@ -110,9 +110,10 @@ func Discover(dir string, m Manifest) ([]Case, error) {
 
 // sidecar is what the program writes beside a clip it saved.
 type sidecar struct {
-	ChannelHz float64 `json:"channel_hz"`
-	CentreHz  float64 `json:"centre_hz"`
-	Kind      string  `json:"kind"`
+	Settings  json.RawMessage `json:"settings"`
+	ChannelHz float64         `json:"channel_hz"`
+	CentreHz  float64         `json:"centre_hz"`
+	Kind      string          `json:"kind"`
 }
 
 // tuning works out the channel (kHz) and centre frequency (Hz, 0 = leave to the file name) of a case.
@@ -161,6 +162,12 @@ type Result struct {
 // Run decodes one case and returns its result and the decoded text. base holds the options every case starts from
 // (usually config.Default()); extra are further option=value settings applied after those of the case.
 func Run(ctx context.Context, dir string, c Case, base config.Config, extra []string) (Result, string, error) {
+	return RunWith(ctx, dir, c, base, extra, false)
+}
+
+// RunWith is Run that can also apply the receiver and decoder settings saved in the clip's .json (saved), so that a
+// recording replays as the live decoder ran it. They come before the case's own sets and the extra ones.
+func RunWith(ctx context.Context, dir string, c Case, base config.Config, extra []string, saved bool) (Result, string, error) {
 	cfg := base
 	khz, centre := tuning(dir, c)
 	cfg.Input.Source = "file"
@@ -176,6 +183,15 @@ func Run(ctx context.Context, dir string, c Case, base config.Config, extra []st
 	}
 	if centre != 0 {
 		cfg.SetCentre(centre)
+	}
+	if saved {
+		var sc sidecar
+		if b, err := os.ReadFile(filepath.Join(dir, strings.TrimSuffix(c.Clip, ".wav")+".json")); err == nil {
+			_ = json.Unmarshal(b, &sc)
+		}
+		if err := config.ApplySaved(&cfg, sc.Settings); err != nil {
+			return Result{}, "", fmt.Errorf("%s: %w", c.Name, err)
+		}
 	}
 	for _, kv := range append(append([]string(nil), c.Sets...), extra...) {
 		p, v, ok := strings.Cut(kv, "=")

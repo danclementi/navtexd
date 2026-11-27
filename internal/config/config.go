@@ -47,6 +47,34 @@ type Config struct {
 	Migrated    string              `json:"migrated,omitempty" hidden:"true" doc:"Internal: the one-time changes already made to this settings file"`
 }
 
+// ApplySaved sets the receiver and decoder options of c from the "settings" a clip or recording saved in its .json, so a
+// replay runs the way the live decoder did. Options the saved settings lack keep their values, and so do the other
+// groups (input, channel, DDC...), which a replay takes from its own configuration.
+func ApplySaved(c *Config, saved json.RawMessage) error {
+	if len(saved) == 0 {
+		return nil
+	}
+	var s struct {
+		Receiver json.RawMessage `json:"receiver"`
+		Decoder  json.RawMessage `json:"decoder"`
+	}
+	if err := json.Unmarshal(saved, &s); err != nil {
+		return fmt.Errorf("saved settings: %w", err)
+	}
+	for _, g := range []struct {
+		raw json.RawMessage
+		dst any
+	}{{s.Receiver, &c.Receiver}, {s.Decoder, &c.Decoder}} {
+		if len(g.raw) == 0 {
+			continue
+		}
+		if err := json.Unmarshal(g.raw, g.dst); err != nil {
+			return fmt.Errorf("saved settings: %w", err)
+		}
+	}
+	return nil
+}
+
 // MigratedSoft marks a settings file whose decoders were moved to the soft framing (the default since v0.9).
 const MigratedSoft = "soft-framing"
 

@@ -356,11 +356,18 @@
     const NW = CH.controls && CH.controls.notch_w > 0 ? CH.controls.notch_w : 0;
     if (NW && s.notch && s.notch.length === n) {
       trace(s.notch, cssVar("--spec-notch"), 1.5);
-      if (!mini) { g.font = `11px ${FONT}`; g.fillStyle = cssVar("--spec-notch"); g.textAlign = "left"; g.textBaseline = "bottom"; g.fillText("\u2014 after notch filter", L + 6, T + ph - 32); }
     }
     if (s.chan && s.chan.length === n) {
       trace(s.chan, cssVar("--spec-chan"), 1.5);
-      if (!mini) { g.font = `11px ${FONT}`; g.fillStyle = cssVar("--spec-chan"); g.textAlign = "left"; g.textBaseline = "bottom"; g.fillText("\u2014 after channel filter", L + 6, T + ph - 4); g.fillStyle = cssVar("--spec-filt"); g.fillText("\u2014 input", L + 6, T + ph - 18); }
+    }
+    if (!mini) { // legend: in the direction of the signal flow, the input at the top, the last stage at the bottom
+      const rows = [];
+      const hasNotch = NW && s.notch && s.notch.length === n, hasChan = s.chan && s.chan.length === n;
+      if (hasNotch || hasChan) rows.push(["\u2014 input", "--spec-filt"]);
+      if (hasNotch) rows.push(["\u2014 after notch filter", "--spec-notch"]);
+      if (hasChan) rows.push(["\u2014 after channel filter", "--spec-chan"]);
+      g.font = `11px ${FONT}`; g.textAlign = "left"; g.textBaseline = "bottom";
+      rows.forEach(([text, v], i) => { g.fillStyle = cssVar(v); g.fillText(text, L + 6, T + ph - 4 - 14 * (rows.length - 1 - i)); });
     }
     g.restore();
     // level of a full-scale single tone: if the signal is far below it, there is gain to spare

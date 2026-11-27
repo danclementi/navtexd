@@ -87,10 +87,12 @@ func (c *CarrierSearch) EstimateRef(x []complex128, ref float64) (f0, contrast, 
 		i := int(p)
 		return Ps[i] + (p-float64(i))*(Ps[i+1]-Ps[i])
 	}
-	// The position is chosen by the combined score (the weaker tone). Whether the result is believed is judged as it
-	// always was, on the sum of the two tone levels at the best position against the median over all positions, so a
-	// weak signal is accepted as soon as before. One more check keeps a lone strong carrier from being believed: the
-	// weaker-tone score at the chosen position must also stand out from its own median (pure noise reaches about 1.4).
+	// The position is chosen by the combined score (the weaker tone). Whether the result is believed is judged on two
+	// figures, and the lesser of them is the contrast returned: the sum of the two tone levels at the best position
+	// against the median over all positions, and the weaker-tone score at that position against its own median. The
+	// second keeps a lone strong line from being believed: a spur or an unmodulated carrier on one tone position and
+	// noise on the other scored up to 2 there (noise alone reaches about 1.4, and up to 2.5 in impulsive noise) and was
+	// taken for a carrier, where a real mark/space pair reaches 3 and more.
 	var sums, mins []float64
 	best, bestF := math.Inf(-1), 0.0
 	maxSum := math.Inf(-1)
@@ -107,16 +109,10 @@ func (c *CarrierSearch) EstimateRef(x []complex128, ref float64) (f0, contrast, 
 	sort.Float64s(mins)
 	contrast = maxSum / (sums[len(sums)/2] + 1e-30)
 	if !c.SumScore {
-		if pc := best / (mins[len(mins)/2] + 1e-30); pc < MinPairContrast {
-			contrast = math.Min(contrast, pc)
-		}
+		contrast = math.Min(contrast, best/(mins[len(mins)/2]+1e-30))
 	}
 	return bestF, contrast, c.score(at(ref-c.Shift/2), at(ref+c.Shift/2)), best
 }
-
-// MinPairContrast is the least contrast the weaker-tone score of the chosen carrier position must have over the median
-// of that score for the search result to be accepted.
-const MinPairContrast = 1.8
 
 // score combines the smoothed power at the mark and space positions of one candidate carrier.
 func (c *CarrierSearch) score(a, b float64) float64 {

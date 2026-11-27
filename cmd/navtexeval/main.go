@@ -49,6 +49,7 @@ func main() {
 		tolBad  = flag.Int("tol-unreadable", eval.DefaultTolerance.Unreadable, "unreadable characters a result may differ by before it counts as better or worse")
 		tolLock = flag.Float64("tol-lock", eval.DefaultTolerance.LockS, "seconds the first lock may differ by")
 		tolUnl  = flag.Int("tol-unlocks", eval.DefaultTolerance.Unlocks, "unlocks a result may differ by")
+		saved   = flag.Bool("saved", false, "apply the receiver and decoder settings saved in each clip's .json, as the live decoder ran (not with -update)")
 		sets    setFlags
 	)
 	flag.Var(&sets, "set", "option=value applied to every case (repeatable), as for navtex -set")
@@ -58,6 +59,10 @@ func main() {
 	}
 	if *update && len(sets) > 0 {
 		fatal(fmt.Errorf("-update with -set would store a baseline that is not the program's own settings"))
+	}
+
+	if *update && *saved {
+		fatal(fmt.Errorf("-update with -saved would store a baseline that is not the program's own settings"))
 	}
 
 	man, err := eval.LoadManifest(filepath.Join(*dir, "manifest.json"))
@@ -115,7 +120,7 @@ func main() {
 			defer wg.Done()
 			sem <- struct{}{}
 			defer func() { <-sem }()
-			r, t, err := eval.Run(ctx, *clips, cases[i], config.Default(), sets)
+			r, t, err := eval.RunWith(ctx, *clips, cases[i], config.Default(), sets, *saved)
 			out[i] = outcome{r, t, err}
 		}()
 	}

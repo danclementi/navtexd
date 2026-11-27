@@ -1,6 +1,7 @@
 package config
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -639,5 +640,28 @@ func TestStrictnessOption(t *testing.T) {
 	}
 	if !IsLive("identify.strictness") {
 		t.Error("the strictness should apply without a restart")
+	}
+}
+
+func TestApplySaved(t *testing.T) {
+	c := Default()
+	saved := json.RawMessage(`{"receiver":{"search_range_hz":100,"demod":{"timing_metric":-1}},"decoder":{"lock_words":7},"channel":{"frequency_hz":1}}`)
+	if err := ApplySaved(&c, saved); err != nil {
+		t.Fatal(err)
+	}
+	if c.Receiver.SearchHz != 100 || c.Receiver.TimingMetric != -1 || c.Decoder.MinRun != 7 {
+		t.Errorf("saved values not applied: search %v timing %v lock %v", c.Receiver.SearchHz, c.Receiver.TimingMetric, c.Decoder.MinRun)
+	}
+	if c.Receiver.SearchWinS != Default().Receiver.SearchWinS {
+		t.Errorf("an option the saved settings lack changed")
+	}
+	if c.Channel.FrequencyHz != Default().Channel.FrequencyHz {
+		t.Errorf("the channel group must stay with the replay's own settings")
+	}
+	if err := ApplySaved(&c, nil); err != nil {
+		t.Errorf("no saved settings: %v", err)
+	}
+	if err := ApplySaved(&c, json.RawMessage(`{"receiver":5}`)); err == nil {
+		t.Errorf("a malformed group was accepted")
 	}
 }

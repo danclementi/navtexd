@@ -107,8 +107,10 @@ func TestNotchHelpsManualCarrier(t *testing.T) {
 	}
 }
 
-// The weaker-tone score only chooses the position: a weak signal is accepted as often as with the sum score (so the
-// first lock is not delayed), and a window with nothing but a strong carrier is not accepted.
+// The weaker-tone score chooses the position and, with the sum score, has to stand out too: a weak signal is accepted
+// nearly as often as with the sum score alone (windows come every second, so the first lock is hardly delayed; the
+// price of refusing noise with a spur is about one window in twenty at the edge of detectability), and a window with
+// nothing but a strong carrier is not accepted.
 func TestCombAcceptanceNotLater(t *testing.T) {
 	const fs = 4000.0
 	accept := func(sum bool, noise float64) (n int) {
@@ -123,7 +125,7 @@ func TestCombAcceptanceNotLater(t *testing.T) {
 	}
 	for _, noise := range []float64{3.0, 3.5, 4.0} {
 		o, n := accept(true, noise), accept(false, noise)
-		if n < o {
+		if n < o-o/10-1 {
 			t.Errorf("noise %.1f: accepted in %d of 60 windows, the sum score in %d", noise, n, o)
 		}
 	}
@@ -136,5 +138,31 @@ func TestCombAcceptanceNotLater(t *testing.T) {
 	}
 	if _, c := NewCarrierSearch(fs, 170, 400).Estimate(x); c >= 2.5 {
 		t.Errorf("a lone carrier was accepted (contrast %.2f)", c)
+	}
+}
+
+// Noise with a strong line at one tone position of an offset carrier used to pass: the line fills one tone, bursts of
+// noise (static) lift the other above the 1.8 the pair had to reach. Nothing here is a signal; none may be accepted.
+func TestLineAndBurstyNoiseIsNotACarrier(t *testing.T) {
+	const fs = 4000.0
+	accepted := 0
+	for seed := int64(1); seed <= 200; seed++ {
+		rng := rand.New(rand.NewSource(seed))
+		x := make([]complex128, int(fs)*4)
+		for i := range x {
+			if i%200 == 0 { // 50 ms segments of very different strength
+				g := math.Exp(0.55 * rng.NormFloat64())
+				for j := i; j < i+200 && j < len(x); j++ {
+					x[j] = complex(g*rng.NormFloat64(), g*rng.NormFloat64())
+				}
+			}
+			x[i] += complex(12, 0) // the line at 0 Hz
+		}
+		if _, c := NewCarrierSearch(fs, 170, 400).Estimate(x); c >= 2.5 {
+			accepted++
+		}
+	}
+	if accepted > 0 {
+		t.Errorf("%d of 200 windows of a line and bursty noise were taken for a carrier", accepted)
 	}
 }

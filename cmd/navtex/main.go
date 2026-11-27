@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -53,6 +54,7 @@ func main() {
 	flag.String("rate", "", "live / stdin: sample rate in Hz (default 48000)")
 	stdin := flag.Bool("stdin", false, "read raw PCM from standard input (see -rate, -set input.stdin.channels, -set input.stdin.pcm_format)")
 	flag.String("centre", "", "Hz: I/Q centre frequency, or for real audio the receiver LO; default: parsed from the file name")
+	flag.Bool("saved", false, "with -in: apply the receiver and decoder settings saved in the file's .json, as the live decoder ran")
 	flag.String("start", "", `time of the first sample, UTC "yyyy-mm-dd hh:mm:ss"; default: from the file name (local time) or file time`)
 	flag.String("swap", "", "true: stereo left = Q, right = I")
 	flag.String("order", "", "bit order: auto, lsb or msb")
@@ -121,6 +123,31 @@ func main() {
 			fatal(fmt.Errorf("-centre %q: want a frequency in Hz", f.Value.String()))
 		}
 		cfg.SetCentre(hz)
+	})
+	flag.Visit(func(f *flag.Flag) { // the settings a recording was made with come before -set, which can still override them
+		if f.Name != "saved" || f.Value.String() != "true" {
+			return
+		}
+		in := flag.Lookup("in").Value.String()
+		if in == "" {
+			fatal(fmt.Errorf("-saved goes with -in"))
+		}
+		b, err := os.ReadFile(strings.TrimSuffix(in, filepath.Ext(in)) + ".json")
+		if err != nil {
+			fatal(fmt.Errorf("-saved: %w", err))
+		}
+		var sc struct {
+			Settings json.RawMessage `json:"settings"`
+		}
+		if err := json.Unmarshal(b, &sc); err != nil {
+			fatal(fmt.Errorf("-saved: %w", err))
+		}
+		if len(sc.Settings) == 0 {
+			fatal(fmt.Errorf("-saved: %s has no saved settings", in))
+		}
+		if err := config.ApplySaved(&cfg, sc.Settings); err != nil {
+			fatal(err)
+		}
 	})
 	for _, kv := range sets {
 		path, val, ok := strings.Cut(kv, "=")

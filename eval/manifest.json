@@ -203,6 +203,55 @@
     "false-carrier"
    ],
    "note": "490 kHz, nothing to decode: ch4 finds a carrier at +85 Hz that is not NAVTEX"
+  },
+  {
+   "name": "clip_20261127T081930Z_ch1_518000Hz",
+   "clip": "clip_20261127T081930Z_ch1_518000Hz.wav",
+   "tags": [
+    "other-station",
+    "weak"
+   ],
+   "note": "518 kHz, 7.5 min from a recording: ch1 hears a US station, then garbles the Canadian one that ch3 decodes cleanly in the same minutes"
+  },
+  {
+   "name": "clip_20261127T081930Z_ch3_518000Hz",
+   "clip": "clip_20261127T081930Z_ch3_518000Hz.wav",
+   "tags": [
+    "reference"
+   ],
+   "note": "companion of the ch1 clip: the same minutes, Canadian station clean"
+  },
+  {
+   "name": "clip_20261127T053030Z_ch2_490000Hz",
+   "clip": "clip_20261127T053030Z_ch2_490000Hz.wav",
+   "tags": [
+    "weak"
+   ],
+   "note": "490 kHz, 6.5 min from a recording: both channels damaged in different places"
+  },
+  {
+   "name": "clip_20261127T053030Z_ch4_490000Hz",
+   "clip": "clip_20261127T053030Z_ch4_490000Hz.wav",
+   "tags": [
+    "weak"
+   ],
+   "note": "companion of the ch2 clip"
+  },
+  {
+   "name": "clip_20261127T093600Z_ch2_490000Hz",
+   "clip": "clip_20261127T093600Z_ch2_490000Hz.wav",
+   "tags": [
+    "fade"
+   ],
+   "note": "490 kHz, 10 min from a recording: the message ends at 09:38; ch2 (in the live run) then finds a +163 Hz carrier at 09:41:54"
+  },
+  {
+   "name": "clip_20261127T093600Z_ch4_490000Hz",
+   "clip": "clip_20261127T093600Z_ch4_490000Hz.wav",
+   "tags": [
+    "false-carrier"
+   ],
+   "note": "490 kHz, 10 min from a recording: after the message a new signal appears at 09:41:55 and the search takes it (+82 Hz)"
   }
  ]
 }
