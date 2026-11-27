@@ -21,6 +21,41 @@
     $("rp-edited").hidden = !R.edited;
     $("rp-info").hidden = !admin(); // personal information is only known to administrators
   }
+  // ---- the text pane under the list and the splitter that sets its height (kept in this browser; like the Log tab's) ----
+  const PH = "nx-report-pane";
+  const pane = { h: 240, shown: true };
+  try { const v = JSON.parse(localStorage.getItem(PH) || "null"); if (v && v.h >= 60) pane.h = v.h; if (v && v.shown === false) pane.shown = false; } catch (e) { /* default */ }
+  function applyPane() {
+    const tab = $("tab-report"), shown = pane.shown;
+    const max = Math.max(80, (tab.clientHeight || 600) - 200);
+    pane.h = Math.max(60, Math.min(max, pane.h));
+    $("rppane").hidden = !shown;
+    $("rppane").style.setProperty("--rp-h", pane.h + "px");
+    $("rpsplit").setAttribute("aria-valuenow", shown ? String(Math.round(pane.h)) : "0");
+    try { localStorage.setItem(PH, JSON.stringify({ h: Math.round(pane.h), shown })); } catch (e) { /* private mode */ }
+  }
+  {
+    const sp = $("rpsplit");
+    let y0 = 0, h0 = 0;
+    sp.addEventListener("pointerdown", (e) => { sp.setPointerCapture(e.pointerId); sp.classList.add("drag"); y0 = e.clientY; h0 = pane.shown ? pane.h : 0; e.preventDefault(); });
+    sp.addEventListener("pointermove", (e) => {
+      if (!sp.classList.contains("drag")) return;
+      const h = h0 + (y0 - e.clientY); // dragging up makes the pane taller
+      if (h < 40) { if (pane.shown) { pane.shown = false; applyPane(); } return; }
+      pane.shown = true; pane.h = h; applyPane();
+    });
+    const up = () => sp.classList.remove("drag");
+    sp.addEventListener("pointerup", up); sp.addEventListener("pointercancel", up);
+    sp.addEventListener("dblclick", () => { pane.shown = !pane.shown; applyPane(); });
+    sp.addEventListener("keydown", (e) => {
+      if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+      e.preventDefault();
+      pane.shown = true; pane.h += e.key === "ArrowUp" ? 20 : -20; applyPane();
+    });
+    window.addEventListener("resize", applyPane);
+    applyPane();
+  }
+
   async function load() {
     try { R.rows = (await api("POST", "/api/report/list", { ids: NX.replist.ids() })).records; } catch (e) { $("rp-count").textContent = e.message; return; }
     const have = new Set(R.rows.map((r) => r.id));

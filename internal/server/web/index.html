@@ -232,8 +232,8 @@
       <span id="rp-msg" class="small"></span>
     </div>
     <div class="tablewrap tall"><table id="rp-table"><thead><tr><th>UTC received</th><th>Freq</th><th>Q</th><th>ID</th><th>Station</th><th class="km">Dist km</th><th>Kind</th></tr></thead><tbody></tbody></table></div>
-    <h3>Text <span id="rp-title" class="small"></span></h3>
-    <pre id="rp-text"></pre>
+    <div id="rpsplit" class="logsplit" role="separator" aria-orientation="horizontal" tabindex="0" title="Drag to change the height of the text pane (Up/Down keys: 20 pixels).&#10;Drag it all the way down, or double-click, to hide the pane; double-click again to show it."><i></i></div>
+    <div id="rppane" class="rppane"><h3>Text <span id="rp-title" class="small"></span></h3><pre id="rp-text"></pre></div>
   </section>
   <section id="tab-retext" hidden>
     <div id="re-body" class="rebody">
@@ -256,6 +256,7 @@
     <span class="dlgsep"></span>
     <button id="ld-undo" type="button" title="Take back the last deletion or edit of a record" disabled>UNDO</button>
     <button id="ld-delete" type="button" title="Delete this record.&#10;It is saved first: the undo button brings it back.&#10;Key: Delete">DELETE</button>
+    <label class="check small" title="Checked: when an edit takes this record out of the list being reviewed (giving a station to an UNID record, for instance, when the list shows only UNID), the next record is shown at once, as after DELETE.&#10;Unchecked: the record stays in view until you step to another one.&#10;The setting is kept in this browser."><input id="rv-adv" type="checkbox"> next after station</label>
     <b id="rec-title"></b>
     <span class="grow"></span>
     <button id="ld-copy" type="button" title="Copy the text of the message without the date, time and quality of each line (for a translator, for instance).&#10;The operator's revisions are applied.&#10;Click: the lines keep their breaks.&#10;Shift-click: join the lines into one paragraph.">Copy text</button>

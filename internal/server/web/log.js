@@ -730,7 +730,21 @@
       if (i >= 0) L.cache.set(i, rowOf(saved, L.cache.get(i)));
     } catch (e) { alert(e.message); }
     await locate(); // the edit may have taken the record out of the filtered list
+    if (await advanceIfGone()) return;
     select(L.selId, true);
+  }
+  // "next after station" (Review): a record that an edit took out of the list being reviewed is left like a deleted one,
+  // the next record in the direction of travel is shown (or the end of the list)
+  const ADV = "nx-review-advance";
+  $("rv-adv").checked = localStorage.getItem(ADV) === "1";
+  $("rv-adv").addEventListener("change", () => { try { localStorage.setItem(ADV, $("rv-adv").checked ? "1" : "0"); } catch (e) { /* private mode */ } });
+  async function advanceIfGone() {
+    if (!$("rv-adv").checked || !L.gone || L.end || !rvActive()) return false;
+    const S = L.scope, d = L.dir || 1;
+    if (canStep(d)) { await step(d); return true; }
+    if (S) { const k = S.k; await showEnd(d > 0 ? k + 1 : k, "End of selection"); } // (the record stays in the selection)
+    else await showEnd(d > 0 ? L.total : 0);
+    return true;
   }
 
   // ---- the record pop-up: opened by double-click or Enter, the arrows step through the (filtered) list as shown ----
