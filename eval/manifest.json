@@ -120,6 +120,89 @@
     "noise"
    ],
    "note": "flat spectrum, no signal; the live program had found a carrier at 18015 Hz here (a false carrier)"
+  },
+  {
+   "name": "clip_20261127T001940Z_ch1_518000Hz",
+   "clip": "clip_20261127T001940Z_ch1_518000Hz.wav",
+   "tags": [
+    "weak",
+    "other-station"
+   ],
+   "note": "518 kHz, 7.5 min from a continuous recording: ch1 locks but the text is garbled, while ch3 (another antenna) decodes Moisie cleanly in the same minutes"
+  },
+  {
+   "name": "clip_20261127T001940Z_ch3_518000Hz",
+   "clip": "clip_20261127T001940Z_ch3_518000Hz.wav",
+   "tags": [
+    "reference"
+   ],
+   "note": "companion of the ch1 clip: the same minutes, decoded cleanly"
+  },
+  {
+   "name": "clip_20261127T041230Z_ch1_518000Hz",
+   "clip": "clip_20261127T041230Z_ch1_518000Hz.wav",
+   "tags": [
+    "reference"
+   ],
+   "note": "518 kHz: ch1 clean, ch3 garbled in the same minutes"
+  },
+  {
+   "name": "clip_20261127T041230Z_ch3_518000Hz",
+   "clip": "clip_20261127T041230Z_ch3_518000Hz.wav",
+   "tags": [
+    "weak",
+    "fade"
+   ],
+   "note": "companion of the ch1 clip: the same minutes, garbled stretches"
+  },
+  {
+   "name": "clip_20261126T234920Z_ch1_518000Hz",
+   "clip": "clip_20261126T234920Z_ch1_518000Hz.wav",
+   "tags": [
+    "weak"
+   ],
+   "note": "weak 518 kHz signal, both channels garbled in different places"
+  },
+  {
+   "name": "clip_20261126T234920Z_ch3_518000Hz",
+   "clip": "clip_20261126T234920Z_ch3_518000Hz.wav",
+   "tags": [
+    "weak"
+   ],
+   "note": "companion of the ch1 clip"
+  },
+  {
+   "name": "clip_20261127T012400Z_ch2_490000Hz",
+   "clip": "clip_20261127T012400Z_ch2_490000Hz.wav",
+   "tags": [
+    "reference"
+   ],
+   "note": "490 kHz: locks at once; ch4 wanders through false carriers first"
+  },
+  {
+   "name": "clip_20261127T012400Z_ch4_490000Hz",
+   "clip": "clip_20261127T012400Z_ch4_490000Hz.wav",
+   "tags": [
+    "search"
+   ],
+   "note": "490 kHz: the carrier search finds -24, +11 and -77 Hz carriers for six minutes before it locks on the real one"
+  },
+  {
+   "name": "clip_20261127T040100Z_ch2_490000Hz",
+   "clip": "clip_20261127T040100Z_ch2_490000Hz.wav",
+   "tags": [
+    "noise"
+   ],
+   "note": "490 kHz, nothing to decode (companion of the ch4 clip)"
+  },
+  {
+   "name": "clip_20261127T040100Z_ch4_490000Hz",
+   "clip": "clip_20261127T040100Z_ch4_490000Hz.wav",
+   "tags": [
+    "noise",
+    "false-carrier"
+   ],
+   "note": "490 kHz, nothing to decode: ch4 finds a carrier at +85 Hz that is not NAVTEX"
   }
  ]
 }
