@@ -20,6 +20,13 @@ Four channels exist (`extra.*`, SERVER_DESIGN section 33); still to do:
 - **Same frequency on both channels:** records show up twice in the shared tabs until a combiner exists (see the combining
   experiment: only separate receivers or antennas have independent errors worth combining).
 
+## Next (figures marks, SERVER_DESIGN section 56)
+The letters D, F, G, H and J keep a mark (`$ ! & # ;`) in the figures shift on the 486 kHz channel only, so that the reverse box restores them.
+- **Other channels:** switch the marks on for 518, 490, 424 and the rest (`marks` in `softlock.newCombiner`), which also makes `@` the conflict mark everywhere. This makes the reverse box lossless for Latin text as well. Every consumer of `~` and `!` has to be checked first (vocab `CleanLine`, `segment`, `autocorr` and `ident` treat `~` as an unreadable letter, a mark for F/G/H would make a word look wrong instead of unreadable; `compare`; the quality counts), and the baselines will change wherever D, F, G or H comes out in the figures shift.
+- **Decide what a mark counts as:** a letter with a mark is a known letter, not an error; the unreadable counts and the quality score may want to separate the two.
+- **486:** the long body line that stays in the figures shift (cause of record 0x3189); a preview of the decoded Chinese in the reverse box; a real 486 clip with a long figures stretch for the corpus.
+- **424 kHz:** nothing to do for the marks (no shifts); the squares after Accept on Japanese text are not explained yet.
+
 ## UI ideas (not started; build only when asked)
 
 

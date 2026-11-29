@@ -28,7 +28,7 @@ func New(cfg Config) Framer {
 
 // SoftDecoder is the streaming decoder with the soft repetition lock (package softlock) in place of the hard word
 // framing. It reads the code as LSB first (the ITU-R M.476 order), tries both polarities at once unless one is forced,
-// and prints characters it cannot trust as the unreadable mark (or "!" where the two copies each look valid but
+// and prints characters it cannot trust as the unreadable mark (or "!" ("@" on the 486 kHz channel) where the two copies each look valid but
 // differ).
 type SoftDecoder struct {
 	cfg      Config

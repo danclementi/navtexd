@@ -19,3 +19,20 @@ func TestReverse(t *testing.T) {
 		t.Errorf("unchanged characters: %q", got)
 	}
 }
+
+// The marks the soft decoder prints on the 486 kHz channel for the letters that have no figure read back as those letters,
+// and the letters F, G and J give the marks the other way round.
+func TestReverseFigureMarks(t *testing.T) {
+	if got := Reverse("$!&#;"); got != "DFGHJ" {
+		t.Errorf("Reverse of the marks = %q, want DFGHJ", got)
+	}
+	if got := Reverse("DFGHJ"); got != "$!&£;" {
+		t.Errorf("Reverse(DFGHJ) = %q, want $!&£;", got)
+	}
+	if got := Reverse("£"); got != "H" {
+		t.Errorf("Reverse(£) = %q, want H (the older reading stays)", got)
+	}
+	if got := Reverse("-#"); got != "AH" { // A is '-' and H the mark: the "AH" that starts the digits and symbols of a Chinese message
+		t.Errorf("Reverse(-#) = %q, want AH", got)
+	}
+}
