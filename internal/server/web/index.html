@@ -76,6 +76,7 @@
   <button data-tab="schedule">Schedule</button>
   <button data-tab="database">Stations</button>
   <button data-tab="ephemeris">Ephemeris</button>
+  <button data-tab="timeline">Timeline</button>
   <button data-tab="options">Options</button>
   <button data-tab="syslog">System Log</button>
   <button data-tab="scope" hidden>Signal</button>
@@ -295,6 +296,14 @@
     <div class="areas"><span class="small">NAVAREAs shown:</span> <span id="sc-areas"></span> <button id="sc-all" type="button" class="small">All</button> <button id="sc-none" type="button" class="small">None</button></div>
     <div class="tablewrap tall"><table id="sc-table"></table></div>
   </section>
+  <section id="tab-timeline" hidden>
+    <div class="tl-bar small">
+      <span>UTC, slots of 10 minutes, oldest at the top. Drag the rows (or use the wheel or the arrow keys) to look further back or ahead.</span>
+      <span id="tl-note" class="dim"></span>
+      <span class="tl-btns"><button id="tl-past" type="button" title="Show now and the eight slots before it">&#9650; back</button> <button id="tl-now" type="button" title="Now in the middle of the rows">now</button> <button id="tl-next" type="button" title="Show now and the eight slots ahead">ahead &#9660;</button></span>
+    </div>
+    <div id="tl-view" class="tl-view" tabindex="0" title="Drag up or down to move through the time slots"><div id="tl-rows" class="tl-rows"></div></div>
+  </section>
   <section id="tab-ephemeris" hidden>
     <div class="filters">
       <label class="field">Frequency <select id="ep-freq"><option value="518">518</option><option value="490">490</option><option value="486">486</option><option value="424">424</option></select></label>
@@ -459,6 +468,7 @@
 <script src="scheduler.js"></script>
 <script src="scope.js"></script>
 <script src="ephemeris.js"></script>
+<script src="timeline.js"></script>
 <script src="opts.js"></script>
 <script src="layout.js"></script>
 </body>

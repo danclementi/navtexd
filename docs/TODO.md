@@ -27,6 +27,9 @@ The letters D, F, G, H and J keep a mark (`$ ! & # ;`) in the figures shift on t
 - **486:** the long body line that stays in the figures shift (cause of record 0x3189); a preview of the decoded Chinese in the reverse box; a real 486 clip with a long figures stretch for the corpus.
 - **424 kHz:** nothing to do for the marks (no shifts); the squares after Accept on Japanese text are not explained yet.
 
+## Next (Timeline tab, SERVER_DESIGN section 58)
+First version done (rows of 10 minutes, the Pri column of the Stations tab). To see how it feels, then maybe: local time next to UTC, a click on a row to open its messages in the Log, more in an upcoming row (day or night at the station, the slot's frequency), a longer or shorter row, the priority list per channel.
+
 ## UI ideas (not started; build only when asked)
 
 

@@ -462,6 +462,7 @@ func (s *Server) handler(tunnel bool) http.Handler {
 	s.presetRoutes(mux, tunnel)
 	s.scheduleRoutes(mux, tunnel)
 	s.extraRoutes(mux, tunnel)
+	s.timelineRoutes(mux, tunnel)
 	mux.HandleFunc("GET /api/settings", s.admin(tunnel, s.getSettings))
 	mux.HandleFunc("PUT /api/settings", s.admin(tunnel, s.putSettings))
 	mux.HandleFunc("POST /api/settings/reset-channel", s.admin(tunnel, s.resetChannel))

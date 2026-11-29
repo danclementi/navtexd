@@ -960,6 +960,7 @@ type stationMsg struct {
 	Renamed  bool     `json:"renamed,omitempty"`   // a shipped station that the operator gave another name
 	ShipName string   `json:"ship_name,omitempty"` // (then) the name it is shipped with
 	Edits    int      `json:"edits"`
+	Pri      bool     `json:"pri,omitempty"` // on the priority list of the Timeline tab
 }
 
 func nonNil(v []string) []string {
@@ -981,6 +982,7 @@ func (s *Server) stationList(w http.ResponseWriter, r *http.Request, id Identity
 	org := s.cat.Origins()
 	for i, x := range list {
 		out[i] = stationMsgFor(i+1, x, lat, lon)
+		out[i].Pri = s.cat.IsPriority(i + 1)
 		if len(org) == len(list) {
 			o := org[i]
 			out[i].OwnGID, out[i].OwnUID, out[i].DelGID, out[i].DelUID, out[i].Own, out[i].Deleted, out[i].Edits = o.OwnGID, o.OwnUID, o.DelGID, o.DelUID, o.Own, o.Deleted, o.Edits()

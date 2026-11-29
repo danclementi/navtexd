@@ -826,6 +826,31 @@ func (s *Store) HeardByStation() map[int]Heard {
 	return m
 }
 
+// Seen is a message of the log as the Timeline needs it: when it began and the station it was identified as (0 = none).
+type Seen struct {
+	At        time.Time
+	StationID int
+}
+
+// SeenBetween returns the messages (not fragments) that began from from up to, not including, to, oldest first.
+func (s *Store) SeenBetween(from, to time.Time) []Seen {
+	rs, err := s.rdb.Query(`SELECT received, station_id FROM records WHERE deleted_at IS NULL AND kind != 'fragment' AND received >= ? AND received < ? ORDER BY received`, ts(from), ts(to))
+	if err != nil {
+		s.dbError("seen between", err)
+		return nil
+	}
+	defer rs.Close()
+	var out []Seen
+	for rs.Next() {
+		var at string
+		var id int
+		if rs.Scan(&at, &id) == nil {
+			out = append(out, Seen{At: parseTS(at), StationID: id})
+		}
+	}
+	return out
+}
+
 // Dir returns the data directory.
 func (s *Store) Dir() string { return s.dir }
 

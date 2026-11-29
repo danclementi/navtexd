@@ -117,6 +117,7 @@ type Catalog struct {
 	glossPath string
 
 	disabled map[string]bool // stations (by key) whose messages are not logged
+	prio     map[string]bool // stations (by key) on the priority list of the Timeline tab (priority.go)
 
 	keys  []string                       // the key of every station of the table (see StationKeys)
 	index atomic.Pointer[map[string]int] // key -> the station's place in the table (1-based); read without a lock by the store
@@ -216,6 +217,7 @@ func Open(dir string, st *store.Store) (*Catalog, error) {
 		}
 	}
 	c.loadLogging()
+	c.loadPriority()
 	if st != nil {
 		st.SetResolver(c.resolve)
 		if _, err := st.BackfillStationKeys(c.keyFor); err != nil {

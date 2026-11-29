@@ -812,3 +812,23 @@ table.grid th.filtered .lbl { font-style: italic; }
 #tab-report .rppane[hidden] { display: none; }
 #tab-report .rppane h3 { flex: none; margin: 2px 0 4px; }
 #tab-report pre#rp-text { flex: 1 1 auto; height: auto; min-height: 0; }
+
+/* Timeline tab: nine rows of 10-minute slots; the contents are dragged (timeline.js) */
+#tab-timeline:not([hidden]) { display: flex; flex-direction: column; overflow: hidden; }
+#tab-timeline .tl-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-bottom: 6px; color: var(--dim); }
+#tab-timeline .tl-btns { margin-left: auto; white-space: nowrap; }
+#tab-timeline .tl-view { flex: 1 1 auto; min-height: 120px; overflow: hidden; border: 1px solid var(--line); border-radius: 6px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; outline: none; }
+#tab-timeline .tl-view:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+#tab-timeline .tl-view.drag { cursor: grabbing; }
+#tab-timeline .tl-row { display: flex; align-items: center; gap: 12px; box-sizing: border-box; padding: 0 10px; border-bottom: 1px solid var(--line); overflow: hidden; }
+#tab-timeline .tl-row:last-child { border-bottom: 0; }
+#tab-timeline .tl-t { flex: none; width: 74px; display: flex; flex-direction: column; line-height: 1.15; font-family: var(--mono); }
+#tab-timeline .tl-t small { color: var(--dim); font-size: 11px; }
+#tab-timeline .tl-body { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#tab-timeline .tl-row.past { color: var(--dim); }
+#tab-timeline .tl-row.past .tl-got { color: var(--ink); }
+#tab-timeline .tl-row.now { background: color-mix(in srgb, var(--accent) 16%, transparent); box-shadow: inset 3px 0 0 var(--accent); }
+#tab-timeline .tl-row.future .tl-due, #tab-timeline .tl-row.now .tl-due { color: var(--ink); font-weight: 600; }
+#tab-timeline .tl-none, #tab-timeline .tl-sep { color: var(--dim); font-weight: 400; }
+#st-table td.pri { text-align: center; }
+#st-table td.pri input { margin: 0; vertical-align: middle; }

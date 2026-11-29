@@ -26,12 +26,25 @@
 
   // the columns of the station list: moved, resized, chosen, sorted and filtered by the operator (grid.js)
   const td = (v) => el("td", { text: v == null ? "" : String(v) });
+  // the checkbox of the priority list (server side, the same for every browser)
+  function priCell(s) {
+    const box = el("input", { type: "checkbox", class: "pri", title: s.pri ? "On the priority list of the Timeline tab" : "Put on the priority list of the Timeline tab" });
+    box.checked = !!s.pri;
+    box.disabled = !admin() || !!s.deleted;
+    box.onchange = async () => {
+      const on = box.checked;
+      try { await api("PUT", `/api/stations/${s.id}/priority`, { on }); s.pri = on; }
+      catch (e) { box.checked = !on; $("se-msg").textContent = "Could not change the priority list: " + (e && e.message ? e.message : e); }
+    };
+    return el("td", { class: "pri" }, box);
+  }
   const COLS = [
     { id: "area", label: "Area", w: 66, kind: "num", tip: "NAVAREA", val: (s) => s.area, cell: (s) => td(s.area) },
     { id: "freq", label: "Freq", w: 74, kind: "num", tip: "Frequency in kHz", val: (s) => s.freq, cell: (s) => td(s.freq) },
     { id: "b1", label: "B1", w: 56, tip: "Station (ID) letter", val: (s) => s.b1, cell: (s) => td(s.b1) },
     { id: "call", label: "Call", w: 92, tip: "Call sign (___: none)", val: (s) => (/^_*$/.test(s.call) ? null : s.call), out: (s) => s.call, cell: (s) => td(s.call) },
     { id: "name", label: "Name", w: null, min: 160, tip: "Station name", val: (s) => s.name, cell: (s) => el("td", { text: s.name, title: s.name }) },
+    { id: "pri", label: "Pri", w: 44, kind: "num", tip: "Priority list of the Timeline tab: tick the stations that you want to see in the Timeline before they broadcast (only the administrator changes it)", val: (s) => (s.pri ? 1 : 0), cell: (s) => priCell(s) },
     { id: "cc", label: "CC", w: 58, tip: "Country code", val: (s) => s.cc, cell: (s) => td(s.cc) },
     { id: "country", label: "Country", w: 130, off: true, tip: "Country", val: (s) => s.country, cell: (s) => el("td", { text: s.country, title: s.country }) },
     { id: "km", label: "Km", w: 76, kind: "num", loc: true, tip: "Distance from your receiver", val: (s) => (s.km ? s.km : null), cell: (s) => td(s.km || "") },
@@ -163,6 +176,7 @@
   window.addEventListener("beforeunload", (e) => { if (isDirty()) { e.preventDefault(); e.returnValue = ""; } });
 
   document.querySelector("#st-table tbody").addEventListener("click", async (e) => {
+    if (e.target.closest("td.pri")) return; // (the priority box is not a click on the row)
     const tr = e.target.closest("tr");
     if (!tr) return;
     const id = Number(tr.dataset.id);
