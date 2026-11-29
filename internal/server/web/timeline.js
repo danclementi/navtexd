@@ -29,17 +29,20 @@
     row.style.height = T.h + "px";
     const label = el("div", { class: "tl-t", title: new Date(r.t).toUTCString() }, el("b", { text: hhmm(r.t) }), el("small", { text: i === span ? "now" : (i - span > 0 ? "+" : "−") + Math.abs(i - span) * 10 + " min" }));
     const body = el("div", { class: "tl-body" });
-    const parts = [];
-    if (i <= span && r.got.length) parts.push(...entries(r.got, true));
-    if (i >= span && r.due.length) {
-      if (parts.length) parts.push(el("span", { class: "tl-sep", text: "  •  due: " }));
-      parts.push(...entries(r.due, false));
-    }
-    if (!parts.length) body.append(el("span", { class: "tl-none", text: "—" }));
-    else body.append(...parts);
-    body.title = body.textContent === "—" ? "" : body.textContent;
+    // the decoded stations and the stations due are paragraphs of their own, so that the current row (which has both) reads well;
+    // each station stays in one piece, the line breaks come between them
+    const para = (cls, head, list, past) => body.append(el("div", { class: "tl-p " + cls }, ...(head ? [el("span", { class: "tl-sep", text: head })] : []), ...entries(list, past)));
+    if (i <= span && r.got.length) para("got", "", r.got, true);
+    if (i >= span && r.due.length) para("due", i === span ? "due: " : "", r.due, false);
+    if (!body.children.length) body.append(el("span", { class: "tl-none", text: "\u2014" }));
+    body.title = body.textContent === "\u2014" ? "" : body.textContent;
     row.append(label, body);
     return row;
+  }
+
+  // a row whose text is longer than the room it has shows a mark at its bottom edge (the whole text is its tooltip)
+  function marks() {
+    for (const b of $("tl-rows").querySelectorAll(".tl-body")) b.classList.toggle("more", b.scrollHeight > b.clientHeight + 1);
   }
 
   function render() {
@@ -48,6 +51,7 @@
     const keep = v.scrollTop;
     $("tl-rows").replaceChildren(...d.rows.map((r, i) => rowEl(r, i, d.span)));
     v.scrollTop = keep;
+    marks();
     $("tl-note").textContent = d.priority ? `${d.priority} station${d.priority > 1 ? "s" : ""} on the priority list` : "no stations on the priority list (tick Pri in the Stations tab)";
   }
 
@@ -62,6 +66,7 @@
     v.style.setProperty("--tl-h", h + "px");
     for (const r of $("tl-rows").children) r.style.height = h + "px";
     v.scrollTop = at * h;
+    marks();
   }
 
   const max = () => (T.data ? T.data.span : 8) * T.h;
