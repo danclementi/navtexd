@@ -278,6 +278,7 @@
     <div class="revchecks">
       <label class="check small" title="Words with unreadable characters, repaired from the maritime vocabulary,&#10;are shown in [brackets]; hover for what was received.&#10;The raw text is never changed.&#10;On a 486 kHz channel the Chinese text is shown."><input type="checkbox" id="rec-cor" checked> show autocorrections</label>
       <label class="check small" title="Mark stretches that look as if they were decoded in the wrong shift.&#10;Click one to put its reversed text into the message."><input type="checkbox" id="rec-cand"> show reversal candidates</label>
+      <label class="check small" title="Mark ZCZC and NNNN, and what they read as in the figures shift (+:+: and ,,,,), also where they are damaged or inside other text.&#10;Strong: the four characters, or three with the fourth unreadable (ZC~C). Weak: three of the four right (7CZC).&#10;Nothing in the message is changed."><input type="checkbox" id="rec-zap"> mark ZCZC / NNNN</label>
       <label class="check small" title="Show all of the text as it reads after the shift reverser, to find stretches that were decoded in the wrong shift.&#10;Select a stretch to see it reversed in the box. Copy (Ctrl-C) still gives the received text."><input type="checkbox" id="rec-showrev"> reverse all text</label>
     </div>
   </div>
@@ -449,6 +450,7 @@
 <script src="app.js"></script>
 <script src="replist.js"></script>
 <script src="grid.js"></script>
+<script src="markers.js"></script>
 <script src="log.js"></script>
 <script src="report.js"></script>
 <script src="db.js"></script>

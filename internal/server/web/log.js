@@ -545,10 +545,35 @@
       n.replaceWith(frag);
     }
   }
+  // ZCZC, NNNN and their figures-shift readings, also damaged (NX.findMarkers, markers.js): strong and weak hits are marked in the text
+  // (the text itself is not changed). A stretch that is drawn as something else (a reversal candidate, a repaired word, a revision)
+  // is left alone.
+  function markMarkers(pre) {
+    pre.normalize();
+    const walker = document.createTreeWalker(pre, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.parentElement.closest(".pfx, .vis, .cand, .revd, .fix, .zhit") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    let n = 0;
+    for (const node of nodes) {
+      const t = node.data, hits = NX.findMarkers(t);
+      if (!hits.length) continue;
+      const frag = document.createDocumentFragment();
+      let at = 0;
+      for (const h of hits) {
+        frag.append(t.slice(at, h.s), el("mark", { class: "zhit " + (h.strong ? "strong" : "weak"), text: t.slice(h.s, h.e),
+          title: h.note + (h.strong ? "" : " (three of the four characters are right)") + (t.slice(h.s, h.e) === h.p ? "" : "\nreceived: " + t.slice(h.s, h.e)) }));
+        at = h.e;
+        n++;
+      }
+      frag.append(t.slice(at));
+      node.replaceWith(frag);
+    }
+    return n;
+  }
   function showText() {
     const r = L.rec;
     const cands = $("rec-cand").checked ? pendingCands(r) : [], n = cands.reduce((a, l) => a + l.length, 0);
-    const paint = (rl) => { if (L.rec === r) { NX.fillRecordText($("rec-text"), r, { cor: $("rec-cor").checked, cands, rl }); if (whyIsOpen(r) && r.why) markWords($("rec-text"), r.why.words); } };
+    const paint = (rl) => { if (L.rec === r) { NX.fillRecordText($("rec-text"), r, { cor: $("rec-cor").checked, cands, rl }); if (whyIsOpen(r) && r.why) markWords($("rec-text"), r.why.words); if ($("rec-zap").checked) markMarkers($("rec-text")); } };
     if ($("rec-showrev").checked) reversedLines(r).then(paint, () => paint(null)); else paint(null);
     // stretches that look as if they were decoded in the wrong shift are marked in the text; one click accepts one, or all
     const box = $("rev-sug");
@@ -580,6 +605,8 @@
   }
   $("rec-showrev").onchange = () => { syncDelete(); if (L.rec) showText(); };
   $("rec-cand").onchange = () => { try { localStorage.setItem("nx-cand", $("rec-cand").checked ? "1" : "0"); } catch {} if (L.rec) showText(); };
+  $("rec-zap").onchange = () => { try { localStorage.setItem("nx-zap", $("rec-zap").checked ? "1" : "0"); } catch {} if (L.rec) showText(); };
+  $("rec-zap").checked = (() => { try { return localStorage.getItem("nx-zap") === "1"; } catch { return false; } })();
   $("rec-cand").checked = (() => { try { return localStorage.getItem("nx-cand") === "1"; } catch { return false; } })();
   // a click on a marked stretch accepts it (not when text is being selected)
   $("rec-text").addEventListener("click", (e) => {
