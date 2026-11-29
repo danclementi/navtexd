@@ -1,257 +1,577 @@
 {
- "cases": [
-  {
-   "name": "interference_test",
-   "clip": "interference_test.wav",
-   "channel_khz": 424,
-   "centre_hz": 422800,
-   "tags": [
-    "interferer"
-   ],
-   "note": "Japanese 424 kHz, baseband audio with the nominal carrier at 1200 Hz and a strong interferer at the carrier"
-  },
-  {
-   "name": "interference_test+notch20",
-   "clip": "interference_test.wav",
-   "channel_khz": 424,
-   "centre_hz": 422800,
-   "sets": [
-    "input.file.notch_hz=1200",
-    "input.file.notch_width_hz=20"
-   ],
-   "tags": [
-    "interferer",
-    "notch"
-   ]
-  },
-  {
-   "name": "interference_test+notch40",
-   "clip": "interference_test.wav",
-   "channel_khz": 424,
-   "centre_hz": 422800,
-   "sets": [
-    "input.file.notch_hz=1200",
-    "input.file.notch_width_hz=40"
-   ],
-   "tags": [
-    "interferer",
-    "notch"
-   ]
-  },
-  {
-   "name": "interference_test+notch60",
-   "clip": "interference_test.wav",
-   "channel_khz": 424,
-   "centre_hz": 422800,
-   "sets": [
-    "input.file.notch_hz=1200",
-    "input.file.notch_width_hz=60"
-   ],
-   "tags": [
-    "interferer",
-    "notch"
-   ]
-  },
-  {
-   "name": "clip_20261126T184117Z_500000Hz+notch10",
-   "clip": "clip_20261126T184117Z_500000Hz.wav",
-   "sets": [
-    "input.file.notch_hz=18000",
-    "input.file.notch_width_hz=10"
-   ],
-   "tags": [
-    "notch"
-   ],
-   "note": "strong clean 518 kHz signal with a notch on its carrier centre: the notch must cost little"
-  },
-  {
-   "name": "clip_20261126T184117Z_500000Hz+notch20",
-   "clip": "clip_20261126T184117Z_500000Hz.wav",
-   "sets": [
-    "input.file.notch_hz=18000",
-    "input.file.notch_width_hz=20"
-   ],
-   "tags": [
-    "notch"
-   ]
-  },
-  {
-   "name": "clip_20261126T184117Z_500000Hz+notch40",
-   "clip": "clip_20261126T184117Z_500000Hz.wav",
-   "sets": [
-    "input.file.notch_hz=18000",
-    "input.file.notch_width_hz=40"
-   ],
-   "tags": [
-    "notch"
-   ]
-  },
-  {
-   "name": "clip_20261012T021302Z_515000Hz",
-   "tags": [
-    "noise"
-   ],
-   "note": "no signal at 518 kHz: nothing may be decoded"
-  },
-  {
-   "name": "clip_20261013T002830Z_517000Hz",
-   "tags": [
-    "noise"
-   ],
-   "note": "no signal at 518 kHz: nothing may be decoded"
-  },
-  {
-   "name": "clip_20261113T105558Z_500000Hz",
-   "tags": [
-    "weak"
-   ],
-   "note": "very weak signal (1-2 dB bumps at the tones): 121 unreadable of 352; a clip to improve on"
-  },
-  {
-   "name": "clip_20261121T171148Z_500000Hz",
-   "tags": [
-    "noise"
-   ],
-   "note": "flat spectrum, no signal; the live program had found a carrier at 18015 Hz here (a false carrier)"
-  },
-  {
-   "name": "clip_20261121T171315Z_500000Hz",
-   "tags": [
-    "noise"
-   ],
-   "note": "flat spectrum, no signal; the live program had found a carrier at 18015 Hz here (a false carrier)"
-  },
-  {
-   "name": "clip_20261127T001940Z_ch1_518000Hz",
-   "clip": "clip_20261127T001940Z_ch1_518000Hz.wav",
-   "tags": [
-    "weak",
-    "other-station"
-   ],
-   "note": "518 kHz, 7.5 min from a continuous recording: ch1 locks but the text is garbled, while ch3 (another antenna) decodes Moisie cleanly in the same minutes"
-  },
-  {
-   "name": "clip_20261127T001940Z_ch3_518000Hz",
-   "clip": "clip_20261127T001940Z_ch3_518000Hz.wav",
-   "tags": [
-    "reference"
-   ],
-   "note": "companion of the ch1 clip: the same minutes, decoded cleanly"
-  },
-  {
-   "name": "clip_20261127T041230Z_ch1_518000Hz",
-   "clip": "clip_20261127T041230Z_ch1_518000Hz.wav",
-   "tags": [
-    "reference"
-   ],
-   "note": "518 kHz: ch1 clean, ch3 garbled in the same minutes"
-  },
-  {
-   "name": "clip_20261127T041230Z_ch3_518000Hz",
-   "clip": "clip_20261127T041230Z_ch3_518000Hz.wav",
-   "tags": [
-    "weak",
-    "fade"
-   ],
-   "note": "companion of the ch1 clip: the same minutes, garbled stretches"
-  },
-  {
-   "name": "clip_20261126T234920Z_ch1_518000Hz",
-   "clip": "clip_20261126T234920Z_ch1_518000Hz.wav",
-   "tags": [
-    "weak"
-   ],
-   "note": "weak 518 kHz signal, both channels garbled in different places"
-  },
-  {
-   "name": "clip_20261126T234920Z_ch3_518000Hz",
-   "clip": "clip_20261126T234920Z_ch3_518000Hz.wav",
-   "tags": [
-    "weak"
-   ],
-   "note": "companion of the ch1 clip"
-  },
-  {
-   "name": "clip_20261127T012400Z_ch2_490000Hz",
-   "clip": "clip_20261127T012400Z_ch2_490000Hz.wav",
-   "tags": [
-    "reference"
-   ],
-   "note": "490 kHz: locks at once; ch4 wanders through false carriers first"
-  },
-  {
-   "name": "clip_20261127T012400Z_ch4_490000Hz",
-   "clip": "clip_20261127T012400Z_ch4_490000Hz.wav",
-   "tags": [
-    "search"
-   ],
-   "note": "490 kHz: the carrier search finds -24, +11 and -77 Hz carriers for six minutes before it locks on the real one"
-  },
-  {
-   "name": "clip_20261127T040100Z_ch2_490000Hz",
-   "clip": "clip_20261127T040100Z_ch2_490000Hz.wav",
-   "tags": [
-    "noise"
-   ],
-   "note": "490 kHz, nothing to decode (companion of the ch4 clip)"
-  },
-  {
-   "name": "clip_20261127T040100Z_ch4_490000Hz",
-   "clip": "clip_20261127T040100Z_ch4_490000Hz.wav",
-   "tags": [
-    "noise",
-    "false-carrier"
-   ],
-   "note": "490 kHz, nothing to decode: ch4 finds a carrier at +85 Hz that is not NAVTEX"
-  },
-  {
-   "name": "clip_20261127T081930Z_ch1_518000Hz",
-   "clip": "clip_20261127T081930Z_ch1_518000Hz.wav",
-   "tags": [
-    "other-station",
-    "weak"
-   ],
-   "note": "518 kHz, 7.5 min from a recording: ch1 hears a US station, then garbles the Canadian one that ch3 decodes cleanly in the same minutes"
-  },
-  {
-   "name": "clip_20261127T081930Z_ch3_518000Hz",
-   "clip": "clip_20261127T081930Z_ch3_518000Hz.wav",
-   "tags": [
-    "reference"
-   ],
-   "note": "companion of the ch1 clip: the same minutes, Canadian station clean"
-  },
-  {
-   "name": "clip_20261127T053030Z_ch2_490000Hz",
-   "clip": "clip_20261127T053030Z_ch2_490000Hz.wav",
-   "tags": [
-    "weak"
-   ],
-   "note": "490 kHz, 6.5 min from a recording: both channels damaged in different places"
-  },
-  {
-   "name": "clip_20261127T053030Z_ch4_490000Hz",
-   "clip": "clip_20261127T053030Z_ch4_490000Hz.wav",
-   "tags": [
-    "weak"
-   ],
-   "note": "companion of the ch2 clip"
-  },
-  {
-   "name": "clip_20261127T093600Z_ch2_490000Hz",
-   "clip": "clip_20261127T093600Z_ch2_490000Hz.wav",
-   "tags": [
-    "fade"
-   ],
-   "note": "490 kHz, 10 min from a recording: the message ends at 09:38; ch2 (in the live run) then finds a +163 Hz carrier at 09:41:54"
-  },
-  {
-   "name": "clip_20261127T093600Z_ch4_490000Hz",
-   "clip": "clip_20261127T093600Z_ch4_490000Hz.wav",
-   "tags": [
-    "false-carrier"
-   ],
-   "note": "490 kHz, 10 min from a recording: after the message a new signal appears at 09:41:55 and the search takes it (+82 Hz)"
-  }
- ]
+  "cases": [
+    {
+      "name": "interference_test",
+      "clip": "interference_test.wav",
+      "channel_khz": 424,
+      "centre_hz": 422800,
+      "tags": [
+        "interferer"
+      ],
+      "note": "Japanese 424 kHz, baseband audio with the nominal carrier at 1200 Hz and a strong interferer at the carrier"
+    },
+    {
+      "name": "interference_test+notch20",
+      "clip": "interference_test.wav",
+      "channel_khz": 424,
+      "centre_hz": 422800,
+      "sets": [
+        "input.file.notch_hz=1200",
+        "input.file.notch_width_hz=20"
+      ],
+      "tags": [
+        "interferer",
+        "notch"
+      ]
+    },
+    {
+      "name": "interference_test+notch40",
+      "clip": "interference_test.wav",
+      "channel_khz": 424,
+      "centre_hz": 422800,
+      "sets": [
+        "input.file.notch_hz=1200",
+        "input.file.notch_width_hz=40"
+      ],
+      "tags": [
+        "interferer",
+        "notch"
+      ]
+    },
+    {
+      "name": "interference_test+notch60",
+      "clip": "interference_test.wav",
+      "channel_khz": 424,
+      "centre_hz": 422800,
+      "sets": [
+        "input.file.notch_hz=1200",
+        "input.file.notch_width_hz=60"
+      ],
+      "tags": [
+        "interferer",
+        "notch"
+      ]
+    },
+    {
+      "name": "clip_20261126T184117Z_500000Hz+notch10",
+      "clip": "clip_20261126T184117Z_500000Hz.wav",
+      "sets": [
+        "input.file.notch_hz=18000",
+        "input.file.notch_width_hz=10"
+      ],
+      "tags": [
+        "notch"
+      ],
+      "note": "strong clean 518 kHz signal with a notch on its carrier centre: the notch must cost little"
+    },
+    {
+      "name": "clip_20261126T184117Z_500000Hz+notch20",
+      "clip": "clip_20261126T184117Z_500000Hz.wav",
+      "sets": [
+        "input.file.notch_hz=18000",
+        "input.file.notch_width_hz=20"
+      ],
+      "tags": [
+        "notch"
+      ]
+    },
+    {
+      "name": "clip_20261126T184117Z_500000Hz+notch40",
+      "clip": "clip_20261126T184117Z_500000Hz.wav",
+      "sets": [
+        "input.file.notch_hz=18000",
+        "input.file.notch_width_hz=40"
+      ],
+      "tags": [
+        "notch"
+      ]
+    },
+    {
+      "name": "clip_20261012T021302Z_515000Hz",
+      "tags": [
+        "noise"
+      ],
+      "note": "no signal at 518 kHz: nothing may be decoded"
+    },
+    {
+      "name": "clip_20261013T002830Z_517000Hz",
+      "tags": [
+        "noise"
+      ],
+      "note": "no signal at 518 kHz: nothing may be decoded"
+    },
+    {
+      "name": "clip_20261113T105558Z_500000Hz",
+      "tags": [
+        "weak"
+      ],
+      "note": "very weak signal (1-2 dB bumps at the tones): 121 unreadable of 352; a clip to improve on"
+    },
+    {
+      "name": "clip_20261121T171148Z_500000Hz",
+      "tags": [
+        "noise"
+      ],
+      "note": "flat spectrum, no signal; the live program had found a carrier at 18015 Hz here (a false carrier)"
+    },
+    {
+      "name": "clip_20261121T171315Z_500000Hz",
+      "tags": [
+        "noise"
+      ],
+      "note": "flat spectrum, no signal; the live program had found a carrier at 18015 Hz here (a false carrier)"
+    },
+    {
+      "name": "clip_20261127T001940Z_ch1_518000Hz",
+      "clip": "clip_20261127T001940Z_ch1_518000Hz.wav",
+      "tags": [
+        "weak",
+        "other-station"
+      ],
+      "note": "518 kHz, 7.5 min from a continuous recording: ch1 locks but the text is garbled, while ch3 (another antenna) decodes Moisie cleanly in the same minutes"
+    },
+    {
+      "name": "clip_20261127T001940Z_ch3_518000Hz",
+      "clip": "clip_20261127T001940Z_ch3_518000Hz.wav",
+      "tags": [
+        "reference"
+      ],
+      "note": "companion of the ch1 clip: the same minutes, decoded cleanly"
+    },
+    {
+      "name": "clip_20261127T041230Z_ch1_518000Hz",
+      "clip": "clip_20261127T041230Z_ch1_518000Hz.wav",
+      "tags": [
+        "reference"
+      ],
+      "note": "518 kHz: ch1 clean, ch3 garbled in the same minutes"
+    },
+    {
+      "name": "clip_20261127T041230Z_ch3_518000Hz",
+      "clip": "clip_20261127T041230Z_ch3_518000Hz.wav",
+      "tags": [
+        "weak",
+        "fade"
+      ],
+      "note": "companion of the ch1 clip: the same minutes, garbled stretches"
+    },
+    {
+      "name": "clip_20261126T234920Z_ch1_518000Hz",
+      "clip": "clip_20261126T234920Z_ch1_518000Hz.wav",
+      "tags": [
+        "weak"
+      ],
+      "note": "weak 518 kHz signal, both channels garbled in different places"
+    },
+    {
+      "name": "clip_20261126T234920Z_ch3_518000Hz",
+      "clip": "clip_20261126T234920Z_ch3_518000Hz.wav",
+      "tags": [
+        "weak"
+      ],
+      "note": "companion of the ch1 clip"
+    },
+    {
+      "name": "clip_20261127T012400Z_ch2_490000Hz",
+      "clip": "clip_20261127T012400Z_ch2_490000Hz.wav",
+      "tags": [
+        "reference"
+      ],
+      "note": "490 kHz: locks at once; ch4 wanders through false carriers first"
+    },
+    {
+      "name": "clip_20261127T012400Z_ch4_490000Hz",
+      "clip": "clip_20261127T012400Z_ch4_490000Hz.wav",
+      "tags": [
+        "search"
+      ],
+      "note": "490 kHz: the carrier search finds -24, +11 and -77 Hz carriers for six minutes before it locks on the real one"
+    },
+    {
+      "name": "clip_20261127T040100Z_ch2_490000Hz",
+      "clip": "clip_20261127T040100Z_ch2_490000Hz.wav",
+      "tags": [
+        "noise"
+      ],
+      "note": "490 kHz, nothing to decode (companion of the ch4 clip)"
+    },
+    {
+      "name": "clip_20261127T040100Z_ch4_490000Hz",
+      "clip": "clip_20261127T040100Z_ch4_490000Hz.wav",
+      "tags": [
+        "noise",
+        "false-carrier"
+      ],
+      "note": "490 kHz, nothing to decode: ch4 finds a carrier at +85 Hz that is not NAVTEX"
+    },
+    {
+      "name": "clip_20261127T081930Z_ch1_518000Hz",
+      "clip": "clip_20261127T081930Z_ch1_518000Hz.wav",
+      "tags": [
+        "other-station",
+        "weak"
+      ],
+      "note": "518 kHz, 7.5 min from a recording: ch1 hears a US station, then garbles the Canadian one that ch3 decodes cleanly in the same minutes"
+    },
+    {
+      "name": "clip_20261127T081930Z_ch3_518000Hz",
+      "clip": "clip_20261127T081930Z_ch3_518000Hz.wav",
+      "tags": [
+        "reference"
+      ],
+      "note": "companion of the ch1 clip: the same minutes, Canadian station clean"
+    },
+    {
+      "name": "clip_20261127T053030Z_ch2_490000Hz",
+      "clip": "clip_20261127T053030Z_ch2_490000Hz.wav",
+      "tags": [
+        "weak"
+      ],
+      "note": "490 kHz, 6.5 min from a recording: both channels damaged in different places"
+    },
+    {
+      "name": "clip_20261127T053030Z_ch4_490000Hz",
+      "clip": "clip_20261127T053030Z_ch4_490000Hz.wav",
+      "tags": [
+        "weak"
+      ],
+      "note": "companion of the ch2 clip"
+    },
+    {
+      "name": "clip_20261127T093600Z_ch2_490000Hz",
+      "clip": "clip_20261127T093600Z_ch2_490000Hz.wav",
+      "tags": [
+        "fade"
+      ],
+      "note": "490 kHz, 10 min from a recording: the message ends at 09:38; ch2 (in the live run) then finds a +163 Hz carrier at 09:41:54"
+    },
+    {
+      "name": "clip_20261127T093600Z_ch4_490000Hz",
+      "clip": "clip_20261127T093600Z_ch4_490000Hz.wav",
+      "tags": [
+        "false-carrier"
+      ],
+      "note": "490 kHz, 10 min from a recording: after the message a new signal appears at 09:41:55 and the search takes it (+82 Hz)"
+    },
+    {
+      "name": "clip_20261128T001000Z_ch1_518000Hz",
+      "clip": "clip_20261128T001000Z_ch1_518000Hz.wav",
+      "tags": [
+        "weak",
+        "fade"
+      ],
+      "note": "518 kHz, 10 min from a recording: ch3 has unreadable characters in places where ch1 (other antenna) is clean"
+    },
+    {
+      "name": "clip_20261128T001000Z_ch3_518000Hz",
+      "clip": "clip_20261128T001000Z_ch3_518000Hz.wav",
+      "tags": [
+        "weak",
+        "fade"
+      ],
+      "note": "518 kHz, 10 min from a recording: ch3 has unreadable characters in places where ch1 (other antenna) is clean"
+    },
+    {
+      "name": "clip_20261128T040600Z_ch1_518000Hz",
+      "clip": "clip_20261128T040600Z_ch1_518000Hz.wav",
+      "tags": [
+        "weak",
+        "fade"
+      ],
+      "note": "518 kHz, 10 min from a recording: ch3 unreadable around 04:09 where ch1 is clean"
+    },
+    {
+      "name": "clip_20261128T040600Z_ch3_518000Hz",
+      "clip": "clip_20261128T040600Z_ch3_518000Hz.wav",
+      "tags": [
+        "weak",
+        "fade"
+      ],
+      "note": "518 kHz, 10 min from a recording: ch3 unreadable around 04:09 where ch1 is clean"
+    },
+    {
+      "name": "clip_20261128T052930Z_ch2_490000Hz",
+      "clip": "clip_20261128T052930Z_ch2_490000Hz.wav",
+      "tags": [
+        "weak",
+        "noise"
+      ],
+      "note": "490 kHz, 10 min from a recording: ch2 much more damaged than ch4, the reverse of the usual"
+    },
+    {
+      "name": "clip_20261128T052930Z_ch4_490000Hz",
+      "clip": "clip_20261128T052930Z_ch4_490000Hz.wav",
+      "tags": [
+        "weak",
+        "noise"
+      ],
+      "note": "490 kHz, 10 min from a recording: ch2 much more damaged than ch4, the reverse of the usual"
+    },
+    {
+      "name": "clip_20261128T015800Z_ch1_518000Hz",
+      "clip": "clip_20261128T015800Z_ch1_518000Hz.wav",
+      "tags": [
+        "weak",
+        "search"
+      ],
+      "note": "518 kHz, 10 min from a recording: ch3 reads a message at 02:01 that ch1 does not lock on at all"
+    },
+    {
+      "name": "clip_20261128T015800Z_ch3_518000Hz",
+      "clip": "clip_20261128T015800Z_ch3_518000Hz.wav",
+      "tags": [
+        "weak",
+        "search"
+      ],
+      "note": "518 kHz, 10 min from a recording: ch3 reads a message at 02:01 that ch1 does not lock on at all"
+    },
+    {
+      "name": "clip_20261127T164400Z_ch1_518000Hz",
+      "clip": "clip_20261127T164400Z_ch1_518000Hz.wav",
+      "tags": [
+        "weak",
+        "fade",
+        "day"
+      ],
+      "note": "518 kHz, daytime, 10 min from a recording: ch1 (omni) reads a forecast that ch3 (loop) mostly loses"
+    },
+    {
+      "name": "clip_20261127T164400Z_ch3_518000Hz",
+      "clip": "clip_20261127T164400Z_ch3_518000Hz.wav",
+      "tags": [
+        "weak",
+        "fade",
+        "day"
+      ],
+      "note": "518 kHz, daytime, 10 min from a recording: ch1 (omni) reads a forecast that ch3 (loop) mostly loses"
+    },
+    {
+      "name": "clip_20261127T104800Z_ch1_518000Hz",
+      "clip": "clip_20261127T104800Z_ch1_518000Hz.wav",
+      "tags": [
+        "weak",
+        "fade"
+      ],
+      "note": "518 kHz, 10 min from a recording: ch3 (loop) much more damaged than ch1 (omni)"
+    },
+    {
+      "name": "clip_20261127T104800Z_ch3_518000Hz",
+      "clip": "clip_20261127T104800Z_ch3_518000Hz.wav",
+      "tags": [
+        "weak",
+        "fade"
+      ],
+      "note": "518 kHz, 10 min from a recording: ch3 (loop) much more damaged than ch1 (omni)"
+    },
+    {
+      "name": "clip_20261127T123800Z_ch1_518000Hz",
+      "clip": "clip_20261127T123800Z_ch1_518000Hz.wav",
+      "tags": [
+        "weak",
+        "fade",
+        "day"
+      ],
+      "note": "518 kHz, daytime, 10 min from a recording: ch1 reads where ch3 has no signal at all (12:42)"
+    },
+    {
+      "name": "clip_20261127T123800Z_ch3_518000Hz",
+      "clip": "clip_20261127T123800Z_ch3_518000Hz.wav",
+      "tags": [
+        "weak",
+        "fade",
+        "day"
+      ],
+      "note": "518 kHz, daytime, 10 min from a recording: ch1 reads where ch3 has no signal at all (12:42)"
+    },
+    {
+      "name": "clip_20261128T021830Z_ch1_518000Hz",
+      "clip": "clip_20261128T021830Z_ch1_518000Hz.wav",
+      "tags": [
+        "weak",
+        "search",
+        "fade"
+      ],
+      "note": "518 kHz, 10 min from a recording: a strong station ends at 02:20:01 (NNNN) and a much weaker one follows; both channels lose its header and decode it in pieces"
+    },
+    {
+      "name": "clip_20261128T021830Z_ch3_518000Hz",
+      "clip": "clip_20261128T021830Z_ch3_518000Hz.wav",
+      "tags": [
+        "weak",
+        "search",
+        "fade"
+      ],
+      "note": "518 kHz, 10 min from a recording: a strong station ends at 02:20:01 (NNNN) and a much weaker one follows; both channels lose its header and decode it in pieces"
+    },
+    {
+      "name": "clip_20261128T023600Z_ch1_518000Hz",
+      "clip": "clip_20261128T023600Z_ch1_518000Hz.wav",
+      "tags": [
+        "weak",
+        "search",
+        "fade"
+      ],
+      "note": "518 kHz, 10 min from a recording: short weak transmission at 02:40 that ends in NNNN; ch1 and ch3 read different pieces"
+    },
+    {
+      "name": "clip_20261128T023600Z_ch3_518000Hz",
+      "clip": "clip_20261128T023600Z_ch3_518000Hz.wav",
+      "tags": [
+        "weak",
+        "search",
+        "fade"
+      ],
+      "note": "518 kHz, 10 min from a recording: short weak transmission at 02:40 that ends in NNNN; ch1 and ch3 read different pieces"
+    },
+    {
+      "name": "clip_20261128T065500Z_ch1_518000Hz",
+      "clip": "clip_20261128T065500Z_ch1_518000Hz.wav",
+      "tags": [
+        "weak",
+        "search",
+        "fade"
+      ],
+      "note": "518 kHz, 13 min from a recording: after NNNN at 06:56:53 and at 07:06:25 the carrier drops 8-10 dB and a weaker signal follows (marginal pair contrast 2-3)"
+    },
+    {
+      "name": "clip_20261128T065500Z_ch3_518000Hz",
+      "clip": "clip_20261128T065500Z_ch3_518000Hz.wav",
+      "tags": [
+        "weak",
+        "search",
+        "fade"
+      ],
+      "note": "518 kHz, 13 min from a recording: after NNNN at 06:56:53 and at 07:06:25 the carrier drops 8-10 dB and a weaker signal follows (marginal pair contrast 2-3)"
+    },
+    {
+      "name": "clip_20261128T155845Z_ch1_518000Hz",
+      "clip": "clip_20261128T155845Z_ch1_518000Hz.wav",
+      "tags": [
+        "reference",
+        "uk"
+      ],
+      "note": "recording sent by a listener in the UK. 518 kHz, 10 min: clean, six messages (French and Faroe Islands stations)"
+    },
+    {
+      "name": "clip_20261128T160845Z_ch1_518000Hz",
+      "clip": "clip_20261128T160845Z_ch1_518000Hz.wav",
+      "tags": [
+        "search",
+        "fade",
+        "uk"
+      ],
+      "note": "recording sent by a listener in the UK. 518 kHz, 10 min: the carrier is lost for most of the window; about 350 characters decode"
+    },
+    {
+      "name": "clip_20261128T162845Z_ch1_518000Hz",
+      "clip": "clip_20261128T162845Z_ch1_518000Hz.wav",
+      "tags": [
+        "weak",
+        "uk"
+      ],
+      "note": "recording sent by a listener in the UK. 518 kHz, 10 min: six messages, errors in the weaker ones"
+    },
+    {
+      "name": "clip_20261128T154845Z_ch2_490000Hz",
+      "clip": "clip_20261128T154845Z_ch2_490000Hz.wav",
+      "tags": [
+        "weak",
+        "other-station",
+        "uk"
+      ],
+      "note": "recording sent by a listener in the UK. 490 kHz, 10 min: weak, three long messages of a distant station"
+    },
+    {
+      "name": "clip_20261128T163845Z_ch2_490000Hz",
+      "clip": "clip_20261128T163845Z_ch2_490000Hz.wav",
+      "tags": [
+        "reference",
+        "uk"
+      ],
+      "note": "recording sent by a listener in the UK. 490 kHz, 10 min: clean, seven messages"
+    },
+    {
+      "name": "clip_20261128T170845Z_ch1_518000Hz",
+      "clip": "clip_20261128T170845Z_ch1_518000Hz.wav",
+      "tags": [
+        "weak",
+        "uk"
+      ],
+      "note": "recording sent by a listener in the UK. 518 kHz, 10 min: three long messages, many errors"
+    },
+    {
+      "name": "clip_20261128T165845Z_ch2_490000Hz",
+      "clip": "clip_20261128T165845Z_ch2_490000Hz.wav",
+      "tags": [
+        "search",
+        "fade",
+        "uk"
+      ],
+      "note": "recording sent by a listener in the UK. 490 kHz, 10 min: almost no signal, carrier comes and goes (about 130 characters)"
+    },
+    {
+      "name": "clip_20261128T171845Z_ch2_490000Hz",
+      "clip": "clip_20261128T171845Z_ch2_490000Hz.wav",
+      "tags": [
+        "reference",
+        "uk"
+      ],
+      "note": "recording sent by a listener in the UK. 490 kHz, 10 min: clean, one long message"
+    },
+    {
+      "name": "clip_20261128T175845Z_ch1_518000Hz",
+      "clip": "clip_20261128T175845Z_ch1_518000Hz.wav",
+      "tags": [
+        "weak",
+        "uk"
+      ],
+      "note": "recording sent by a listener in the UK. 518 kHz, 10 min: nine messages, many errors"
+    },
+    {
+      "name": "clip_20261128T181845Z_ch2_490000Hz",
+      "clip": "clip_20261128T181845Z_ch2_490000Hz.wav",
+      "tags": [
+        "weak",
+        "uk"
+      ],
+      "note": "recording sent by a listener in the UK. 490 kHz, 10 min: six messages, errors in the weaker ones"
+    },
+    {
+      "name": "clip_20261128T192845Z_ch1_518000Hz",
+      "clip": "clip_20261128T192845Z_ch1_518000Hz.wav",
+      "tags": [
+        "weak",
+        "uk"
+      ],
+      "note": "recording sent by a listener in the UK. 518 kHz, 10 min: five messages, weak stretch"
+    },
+    {
+      "name": "clip_20261128T190845Z_ch2_490000Hz",
+      "clip": "clip_20261128T190845Z_ch2_490000Hz.wav",
+      "tags": [
+        "weak",
+        "other-station",
+        "uk"
+      ],
+      "note": "recording sent by a listener in the UK. 490 kHz, 10 min: weakest stretch of the recordings, ten messages with many errors"
+    },
+    {
+      "name": "clip_20261128T195845Z_ch1_518000Hz",
+      "clip": "clip_20261128T195845Z_ch1_518000Hz.wav",
+      "tags": [
+        "reference",
+        "uk"
+      ],
+      "note": "recording sent by a listener in the UK. 518 kHz, 10 min: clean, five messages"
+    },
+    {
+      "name": "clip_20261128T160845Z_ch3_486000Hz",
+      "clip": "clip_20261128T160845Z_ch3_486000Hz.wav",
+      "tags": [
+        "noise",
+        "uk"
+      ],
+      "note": "recording sent by a listener in the UK. 486 kHz, 10 min: no signal (a UK site; nothing is expected on 486 kHz)"
+    }
+  ]
 }
