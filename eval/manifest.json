@@ -572,6 +572,68 @@
         "uk"
       ],
       "note": "recording sent by a listener in the UK. 486 kHz, 10 min: no signal (a UK site; nothing is expected on 486 kHz)"
+    },
+    {
+      "name": "clip_20261129T201100Z_ch4_486000Hz",
+      "clip": "clip_20261129T201100Z_ch4_486000Hz.wav",
+      "channel_khz": 486,
+      "centre_hz": 486000,
+      "tags": [
+        "486",
+        "chinese",
+        "weak",
+        "shift"
+      ],
+      "note": "486 kHz, 10 min: a weak message (BA22) in which the figures shift is not left for most of a line (decoded letters turn into figures and symbols; the marks $ # ; of the letters with no figure are in the text), a second figure-shifted line at 20:18, then the short messages CA71 and CA67"
+    },
+    {
+      "name": "clip_20261129T212000Z_ch4_486000Hz",
+      "clip": "clip_20261129T212000Z_ch4_486000Hz.wav",
+      "channel_khz": 486,
+      "centre_hz": 486000,
+      "tags": [
+        "486",
+        "chinese",
+        "weak",
+        "shift"
+      ],
+      "note": "486 kHz, 10 min: a damaged header (SA~QN) at 21:23, a line in which ZCZC reads +:+: (figures shift), the message FA54 and the ones after it"
+    },
+    {
+      "name": "clip_20261129T200000Z_ch4_486000Hz",
+      "clip": "clip_20261129T200000Z_ch4_486000Hz.wav",
+      "channel_khz": 486,
+      "centre_hz": 486000,
+      "tags": [
+        "486",
+        "chinese",
+        "weak"
+      ],
+      "note": "486 kHz, 10 min: the first three messages of the recording (AA39, AA38, AA37, long ones); the NNNN of AA39 is damaged"
+    },
+    {
+      "name": "clip_20261129T203900Z_ch4_486000Hz",
+      "clip": "clip_20261129T203900Z_ch4_486000Hz.wav",
+      "channel_khz": 486,
+      "centre_hz": 486000,
+      "tags": [
+        "486",
+        "chinese",
+        "reference"
+      ],
+      "note": "486 kHz, 10 min: six short messages in a row (EA36 to EA31), a clean stretch"
+    },
+    {
+      "name": "clip_20261129T205900Z_ch4_486000Hz",
+      "clip": "clip_20261129T205900Z_ch4_486000Hz.wav",
+      "channel_khz": 486,
+      "centre_hz": 486000,
+      "tags": [
+        "486",
+        "chinese",
+        "weak"
+      ],
+      "note": "486 kHz, 10 min: EA11, a message with a damaged header (EA0-~Q at 21:00) and EA92"
     }
   ]
 }
