@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"time"
 
+	"navtex/internal/config"
 	"navtex/internal/timeline"
 )
 
@@ -36,14 +37,27 @@ func (s *Server) timeline(w http.ResponseWriter, r *http.Request, id Identity) {
 	from := cur.Add(-timeline.Span * timeline.SlotLen)
 	seen := make([]timeline.Seen, 0)
 	for _, m := range s.st.SeenBetween(from, cur.Add(timeline.SlotLen)) {
-		seen = append(seen, timeline.Seen{At: m.At, StationID: m.StationID})
+		seen = append(seen, timeline.Seen{At: m.At, StationID: m.StationID, Rcv: m.Rcv, KHz: m.KHz})
 	}
 	var lat, lon *float64
 	if op := s.run.Config().Operator; s.withDist(id) {
 		lat, lon = &op.LatDeg, &op.LonDeg
 	}
+	// the decoding channels and their frequencies: the filter of the tab by channel keeps the stations due on a frequency that
+	// one of the chosen channels receives
+	type chn struct {
+		Ch  int     `json:"ch"`
+		KHz float64 `json:"khz"`
+		On  bool    `json:"on"`
+	}
+	cfg := s.run.Config()
+	chans := make([]chn, config.Channels)
+	for i := range chans {
+		chans[i] = chn{Ch: i + 1, KHz: cfg.ForChannel(i).Channel.FrequencyHz / 1000, On: cfg.ChannelEnabled(i)}
+	}
 	writeJSON(w, 200, map[string]any{
 		"now":      now.UnixMilli(),
+		"channels": chans,
 		"slot_ms":  int64(timeline.SlotLen / time.Millisecond),
 		"span":     timeline.Span,
 		"rows":     timeline.Build(now, seen, stns, lat, lon),

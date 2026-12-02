@@ -35,6 +35,7 @@ recordings/
 testdata/
 *.wav
 *.f32
+__yand_databases__
 
 # --- other programs' files and manuals: not ours to publish ---
 reference/yand/

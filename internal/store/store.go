@@ -826,15 +826,18 @@ func (s *Store) HeardByStation() map[int]Heard {
 	return m
 }
 
-// Seen is a message of the log as the Timeline needs it: when it began and the station it was identified as (0 = none).
+// Seen is a message of the log as the Timeline needs it: when it began, the station it was identified as (0 = none),
+// the decoding channel that received it and the carrier frequency.
 type Seen struct {
 	At        time.Time
 	StationID int
+	Rcv       int     // the decoding channel (1 = the first)
+	KHz       float64 // the carrier frequency
 }
 
 // SeenBetween returns the messages (not fragments) that began from from up to, not including, to, oldest first.
 func (s *Store) SeenBetween(from, to time.Time) []Seen {
-	rs, err := s.rdb.Query(`SELECT received, station_id FROM records WHERE deleted_at IS NULL AND kind != 'fragment' AND received >= ? AND received < ? ORDER BY received`, ts(from), ts(to))
+	rs, err := s.rdb.Query(`SELECT received, station_id, rcv, channel FROM records WHERE deleted_at IS NULL AND kind != 'fragment' AND received >= ? AND received < ? ORDER BY received`, ts(from), ts(to))
 	if err != nil {
 		s.dbError("seen between", err)
 		return nil
@@ -843,9 +846,9 @@ func (s *Store) SeenBetween(from, to time.Time) []Seen {
 	var out []Seen
 	for rs.Next() {
 		var at string
-		var id int
-		if rs.Scan(&at, &id) == nil {
-			out = append(out, Seen{At: parseTS(at), StationID: id})
+		var id, rcv, hz int
+		if rs.Scan(&at, &id, &rcv, &hz) == nil {
+			out = append(out, Seen{At: parseTS(at), StationID: id, Rcv: rcv + 1, KHz: float64(hz) / 1000})
 		}
 	}
 	return out

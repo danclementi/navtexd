@@ -106,3 +106,27 @@ func TestTimelineAndPriorityList(t *testing.T) {
 		t.Errorf("take off: %d %v", code, s.cat.Priority())
 	}
 }
+
+func TestTimelineTellsChannels(t *testing.T) {
+	cfg := config.Default()
+	cfg.Input.File.Path = "/nonexistent.wav"
+	cfg.Input.Source = "file"
+	s, _, _, _ := setup(t, cfg)
+	admin := httptest.NewServer(s.handler(false))
+	defer admin.Close()
+	code, j := do(t, admin, "GET", "/api/timeline", nil, nil)
+	if code != 200 {
+		t.Fatalf("timeline: %d %v", code, j)
+	}
+	ch := j["channels"].([]any)
+	if len(ch) != config.Channels {
+		t.Fatalf("channels: %v", ch)
+	}
+	first := ch[0].(map[string]any)
+	if first["ch"].(float64) != 1 || first["on"] != true || first["khz"].(float64) != cfg.Channel.FrequencyHz/1000 {
+		t.Errorf("channel 1: %v (config %v Hz)", first, cfg.Channel.FrequencyHz)
+	}
+	if r := j["rows"].([]any)[8].(map[string]any); len(r["letter"].(string)) != 1 {
+		t.Errorf("row letter: %v", r["letter"])
+	}
+}

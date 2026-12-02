@@ -40,11 +40,11 @@ func TestRowsAndSlots(t *testing.T) {
 func TestDecodedStationsPerSlot(t *testing.T) {
 	list := []Station{{ID: 1, Name: "Portsmouth"}, {ID: 2, Name: "Isabella"}}
 	seen := []Seen{
-		{at("2026-11-29T12:29:59Z"), 1},                                                                     // the slot before
-		{at("2026-11-29T12:30:00Z"), 1}, {at("2026-11-29T12:31:00Z"), 1}, {at("2026-11-29T12:39:59.9Z"), 1}, // this slot
-		{at("2026-11-29T12:32:00Z"), 2}, {at("2026-11-29T12:33:00Z"), 0},
-		{at("2026-11-29T12:40:00Z"), 1}, // the next slot: not decoded yet, so not shown
-		{at("2026-11-29T10:00:00Z"), 1}, // before the first row
+		{At: at("2026-11-29T12:29:59Z"), StationID: 1, Rcv: 1, KHz: 518},                                                                                                                                       // the slot before
+		{At: at("2026-11-29T12:30:00Z"), StationID: 1, Rcv: 1, KHz: 518}, {At: at("2026-11-29T12:31:00Z"), StationID: 1, Rcv: 1, KHz: 518}, {At: at("2026-11-29T12:39:59.9Z"), StationID: 1, Rcv: 1, KHz: 518}, // this slot
+		{At: at("2026-11-29T12:32:00Z"), StationID: 2, Rcv: 1, KHz: 518}, {At: at("2026-11-29T12:33:00Z"), StationID: 0, Rcv: 1, KHz: 518},
+		{At: at("2026-11-29T12:40:00Z"), StationID: 1, Rcv: 1, KHz: 518}, // the next slot: not decoded yet, so not shown
+		{At: at("2026-11-29T10:00:00Z"), StationID: 1, Rcv: 1, KHz: 518}, // before the first row
 	}
 	rows := Build(at("2026-11-29T12:34:56Z"), seen, list, nil, nil)
 	cur := rows[Span].Got
@@ -120,10 +120,55 @@ func TestDueReachesOverMidnight(t *testing.T) {
 
 func TestSameNameOnTwoFrequenciesIsTold(t *testing.T) {
 	list := []Station{{ID: 1, Name: "Portsmouth", Freq: 518}, {ID: 2, Name: "Portsmouth", Freq: 490}, {ID: 3, Name: "Isabella", Freq: 518}}
-	seen := []Seen{{at("2026-11-29T12:31:00Z"), 1}, {at("2026-11-29T12:32:00Z"), 2}, {at("2026-11-29T12:33:00Z"), 3}}
+	seen := []Seen{{At: at("2026-11-29T12:31:00Z"), StationID: 1, Rcv: 1, KHz: 518}, {At: at("2026-11-29T12:32:00Z"), StationID: 2, Rcv: 1, KHz: 518}, {At: at("2026-11-29T12:33:00Z"), StationID: 3, Rcv: 1, KHz: 518}}
 	got := names(Build(at("2026-11-29T12:34:56Z"), seen, list, nil, nil)[Span].Got)
 	want := map[string]bool{"Portsmouth 518": true, "Portsmouth 490": true, "Isabella": true}
 	if len(got) != 3 || !want[got[0]] || !want[got[1]] || !want[got[2]] {
 		t.Errorf("names: %v", got)
+	}
+}
+
+func TestSlotLetters(t *testing.T) {
+	for _, c := range []struct{ t, want string }{
+		{"2026-11-29T00:00:00Z", "A"}, {"2026-11-29T00:09:59Z", "A"}, {"2026-11-29T00:10:00Z", "B"},
+		{"2026-11-29T03:50:00Z", "X"}, {"2026-11-29T04:00:00Z", "A"}, {"2026-11-29T12:30:00Z", "D"}, // 12:30 is 30 minutes into the cycle that began at 12:00: the fourth slot
+		{"2026-11-29T23:50:00Z", "X"},
+	} {
+		if got := Letter(at(c.t)); got != c.want {
+			t.Errorf("%s: %s, want %s", c.t, got, c.want)
+		}
+	}
+	rows := Build(at("2026-11-29T12:34:56Z"), nil, nil, nil, nil)
+	if rows[Span].Letter != "D" || rows[Span-1].Letter != "C" || rows[Span+1].Letter != "E" {
+		t.Errorf("letters of the rows: %s %s %s", rows[Span-1].Letter, rows[Span].Letter, rows[Span+1].Letter)
+	}
+	rows = Build(at("2026-11-29T03:55:00Z"), nil, nil, nil, nil) // X, then A of the next cycle
+	if rows[Span].Letter != "X" || rows[Span+1].Letter != "A" {
+		t.Errorf("letters over the cycle: %s %s", rows[Span].Letter, rows[Span+1].Letter)
+	}
+}
+
+func TestDecodedEntriesTellChannelAndFrequency(t *testing.T) {
+	list := []Station{{ID: 1, Name: "Portsmouth", Freq: 518}}
+	seen := []Seen{
+		{At: at("2026-11-29T12:31:00Z"), StationID: 1, Rcv: 1, KHz: 518},
+		{At: at("2026-11-29T12:32:00Z"), StationID: 1, Rcv: 3, KHz: 518},
+		{At: at("2026-11-29T12:33:00Z"), StationID: 1, Rcv: 3, KHz: 518},
+		{At: at("2026-11-29T12:34:00Z"), StationID: 1, Rcv: 2, KHz: 490},
+	}
+	g := Build(at("2026-11-29T12:34:56Z"), seen, list, nil, nil)[Span].Got
+	if len(g) != 1 || g[0].N != 4 || len(g[0].Src) != 3 {
+		t.Fatalf("one entry with three sources: %+v", g)
+	}
+	want := []Src{{1, 518, 1}, {2, 490, 1}, {3, 518, 2}}
+	for i, s := range g[0].Src {
+		if s != want[i] {
+			t.Errorf("source %d: %+v, want %+v", i, s, want[i])
+		}
+	}
+	// a station that is due tells its frequency
+	due := []Station{{ID: 2, Name: "Den Helder", Freq: 490, Times: [6]string{"12:50"}, Priority: true}}
+	if d := Build(at("2026-11-29T12:34:56Z"), nil, due, nil, nil)[Span+2].Due; len(d) != 1 || d[0].F != 490 {
+		t.Errorf("due: %+v", d)
 	}
 }

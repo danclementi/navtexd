@@ -11,6 +11,63 @@
   const T = { data: null, h: 40, busy: false, snap: 0 };
   const view = () => $("tl-view");
 
+  // The filters: the decoding channels and the carrier frequencies that count (check boxes, as in the log filter, with ALL and CLEAR).
+  // They act on what is drawn, past and future alike; the rows as loaded stay as they are, so a change shows at once. Kept in the
+  // browser. Nothing checked shows nothing.
+  const RCVS = [1, 2, 3, 4], FREQS = [518, 490, 486, 424, 4209.5];
+  const LIST = { rcv: RCVS, freq: FREQS }, KEEP = "nx-tl-";
+  const F = { rcv: new Set(RCVS), freq: new Set(FREQS) };
+  for (const k of ["rcv", "freq"]) {
+    try {
+      const v = JSON.parse(localStorage.getItem(KEEP + k) || "null");
+      if (Array.isArray(v)) F[k] = new Set(v.map(Number).filter((x) => LIST[k].includes(x)));
+    } catch (e) { /* (no storage: the filters start as all) */ }
+  }
+  const filtered = () => F.rcv.size < RCVS.length || F.freq.size < FREQS.length;
+  function initFilters() {
+    for (const k of ["rcv", "freq"]) {
+      const grp = $("tp-" + k), box = grp.querySelector(".pickboxes");
+      const boxes = () => [...box.querySelectorAll("input")];
+      for (const c of LIST[k]) {
+        const l = el("label"), x = el("input", { type: "checkbox", value: String(c) });
+        x.checked = F[k].has(c);
+        l.append(x, String(c));
+        box.append(l);
+      }
+      const read = () => {
+        F[k] = new Set(boxes().filter((x) => x.checked).map((x) => Number(x.value)));
+        grp.classList.toggle("empty", F[k].size === 0);
+        try { localStorage.setItem(KEEP + k, JSON.stringify([...F[k]])); } catch (e) { /* (no storage) */ }
+        render();
+      };
+      grp.classList.toggle("empty", F[k].size === 0);
+      box.addEventListener("change", read);
+      grp.querySelectorAll(".pickbtns button").forEach((b) => { b.onclick = () => { for (const x of boxes()) x.checked = b.dataset.all === "1"; read(); }; });
+    }
+  }
+  // what a channel is tuned to, on the boxes of the Channel group
+  function channelTitles() {
+    for (const c of (T.data && T.data.channels) || []) {
+      const x = $("tp-rcv").querySelector(`input[value="${c.ch}"]`);
+      if (x) x.parentElement.title = `Channel ${c.ch}: ${c.khz} kHz` + (c.on ? "" : " (not running)");
+    }
+  }
+  // the entries of a row that pass the filters. Decoded: the parts (channel, frequency) that pass are added up. Due: the
+  // frequency passes, and, when channels are left out, one of the channels that are in is tuned to it.
+  function gotOf(r) {
+    const out = [];
+    for (const e of r.got) {
+      const n = e.src ? e.src.reduce((a, s) => a + (F.rcv.has(s.ch) && F.freq.has(s.f) ? s.n : 0), 0) : e.n;
+      if (n > 0) out.push({ ...e, n });
+    }
+    return out.sort((a, b) => b.n - a.n || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  }
+  function dueOf(r) {
+    const tuned = new Set(((T.data && T.data.channels) || []).filter((c) => c.on && F.rcv.has(c.ch)).map((c) => c.khz));
+    const byCh = F.rcv.size < RCVS.length;
+    return r.due.filter((e) => F.freq.has(e.f) && (!byCh || tuned.has(e.f)));
+  }
+
   const hhmm = (ms) => { const d = new Date(ms); return NX.pad(d.getUTCHours()) + ":" + NX.pad(d.getUTCMinutes()); };
 
   function entries(list, past) {
@@ -27,13 +84,16 @@
     const cls = i < span ? "past" : i === span ? "now" : "future";
     const row = el("div", { class: "tl-row " + cls, "data-i": String(i) });
     row.style.height = T.h + "px";
-    const label = el("div", { class: "tl-t", title: new Date(r.t).toUTCString() }, el("b", { text: hhmm(r.t) }), el("small", { text: i === span ? "now" : (i - span > 0 ? "+" : "−") + Math.abs(i - span) * 10 + " min" }));
+    const label = el("div", { class: "tl-t", title: new Date(r.t).toUTCString() }, el("b", { text: hhmm(r.t) }),
+      el("span", { class: "tl-l", text: r.letter || "", title: r.letter ? `Slot ${r.letter}: the stations with the ID letter ${r.letter} start in it (every four hours)` : "" }),
+      el("small", { text: i === span ? "now" : (i - span > 0 ? "+" : "−") + Math.abs(i - span) * 10 + " min" }));
     const body = el("div", { class: "tl-body" });
     // the decoded stations and the stations due are paragraphs of their own, so that the current row (which has both) reads well;
     // each station stays in one piece, the line breaks come between them
     const para = (cls, head, list, past) => body.append(el("div", { class: "tl-p " + cls }, ...(head ? [el("span", { class: "tl-sep", text: head })] : []), ...entries(list, past)));
-    if (i <= span && r.got.length) para("got", "", r.got, true);
-    if (i >= span && r.due.length) para("due", i === span ? "due: " : "", r.due, false);
+    const got = i <= span ? gotOf(r) : [], due = i >= span ? dueOf(r) : [];
+    if (got.length) para("got", "", got, true);
+    if (due.length) para("due", i === span ? "due: " : "", due, false);
     if (!body.children.length) body.append(el("span", { class: "tl-none", text: "\u2014" }));
     body.title = body.textContent === "\u2014" ? "" : body.textContent;
     row.append(label, body);
@@ -52,7 +112,8 @@
     $("tl-rows").replaceChildren(...d.rows.map((r, i) => rowEl(r, i, d.span)));
     v.scrollTop = keep;
     marks();
-    $("tl-note").textContent = d.priority ? `${d.priority} station${d.priority > 1 ? "s" : ""} on the priority list` : "no stations on the priority list (tick Pri in the Stations tab)";
+    channelTitles();
+    $("tl-note").textContent = (d.priority ? `${d.priority} station${d.priority > 1 ? "s" : ""} on the priority list` : "no stations on the priority list (tick Pri in the Stations tab)") + (filtered() ? " · filters on" : "");
   }
 
   // the height of a row: the room of the tab divided by nine
@@ -130,6 +191,7 @@
     });
   })();
 
+  initFilters();
   $("tl-now").onclick = () => goTo(HOME, true);
   $("tl-past").onclick = () => goTo(0, true);
   $("tl-next").onclick = () => goTo(99, true);
