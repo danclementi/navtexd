@@ -545,7 +545,7 @@
       n.replaceWith(frag);
     }
   }
-  // ZCZC, NNNN and their figures-shift readings, also damaged (NX.findMarkers, markers.js): strong and weak hits are marked in the text
+  // ZCZC, NNNN and their figures-shift readings, also damaged (NX.findMarkers, markers.js): hits are marked in the text
   // (the text itself is not changed). A stretch that is drawn as something else (a reversal candidate, a repaired word, a revision)
   // is left alone.
   function markMarkers(pre) {
@@ -560,8 +560,8 @@
       const frag = document.createDocumentFragment();
       let at = 0;
       for (const h of hits) {
-        frag.append(t.slice(at, h.s), el("mark", { class: "zhit " + (h.strong ? "strong" : "weak"), text: t.slice(h.s, h.e),
-          title: h.note + (h.strong ? "" : " (three of the four characters are right)") + (t.slice(h.s, h.e) === h.p ? "" : "\nreceived: " + t.slice(h.s, h.e)) }));
+        frag.append(t.slice(at, h.s), el("mark", { class: "zhit", text: t.slice(h.s, h.e),
+          title: h.note + (t.slice(h.s, h.e) === h.p ? "" : "\nreceived: " + t.slice(h.s, h.e)) }));
         at = h.e;
         n++;
       }

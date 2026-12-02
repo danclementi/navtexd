@@ -626,9 +626,7 @@ nav #helplink:hover { color: var(--ink); }
 #rv-body .bdg { border: 1px solid var(--line); border-radius: 9px; padding: 0 7px; line-height: 15px; cursor: help; }
 #rv-body .bdg.strike { text-decoration: line-through; color: var(--dim); }
 #rec-text mark.kwhit { background: color-mix(in srgb, #e8c020 55%, transparent); color: inherit; border-radius: 2px; }
-#rec-text mark.zhit { color: inherit; border-radius: 2px; } /* ZCZC / NNNN marks: strong = the four characters (or three and an unreadable one), weak = three of four */
-#rec-text mark.zhit.strong { background: color-mix(in srgb, #2fb36a 62%, transparent); box-shadow: 0 0 0 1px #2fb36a; }
-#rec-text mark.zhit.weak { background: color-mix(in srgb, #2fb36a 20%, transparent); border-bottom: 2px dotted #2fb36a; }
+#rec-text mark.zhit { color: inherit; border-radius: 2px; background: color-mix(in srgb, #2fb36a 62%, transparent); box-shadow: 0 0 0 1px #2fb36a; } /* ZCZC / NNNN marks: three or four of the four characters are right */
 
 
 /* the filter dialog: pick lists on the left, everything else in one grid on the right; the buttons are in the heading */
