@@ -8,6 +8,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"navtex/internal/atomicfile"
 )
 
 // MaxKnown is how many radios the list of successfully used radios keeps.
@@ -95,10 +97,7 @@ func (m *MRU) Touch(addr, name string) error {
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(m.path+".tmp", b, 0o644); err != nil {
-		return err
-	}
-	return replaceFile(m.path+".tmp", m.path)
+	return atomicfile.Write(m.path, b, 0o644)
 }
 
 // Choose picks the radio to use among those that answered a search. The rules: a radio used before wins (the most
@@ -132,22 +131,4 @@ func Choose(found []Radio, known []string) (r Radio, why string, err error) {
 		names = append(names, strings.TrimSpace(f.String()))
 	}
 	return Radio{}, "", fmt.Errorf("found %d radios: %s. Set the radio address (input.radio) to the one you want", len(found), strings.Join(names, "; "))
-}
-
-// replaceFile moves tmp over dst. On Windows a rename can fail for a moment while a virus scanner or the search indexer
-// has the new file open, so it is retried; as a last resort dst is written directly.
-func replaceFile(tmp, dst string) error {
-	var err error
-	for i := 0; i < 8; i++ {
-		if err = os.Rename(tmp, dst); err == nil {
-			return nil
-		}
-		time.Sleep(time.Duration(i+1) * 15 * time.Millisecond)
-	}
-	b, rerr := os.ReadFile(tmp)
-	if rerr != nil {
-		return err
-	}
-	defer os.Remove(tmp)
-	return os.WriteFile(dst, b, 0o644)
 }

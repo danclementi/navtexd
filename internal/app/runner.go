@@ -110,12 +110,16 @@ type Runner struct {
 	clipUsed int64 // bytes held by the clip buffers of all channels
 
 	mu     sync.Mutex
+	saveMu sync.Mutex // serializes Save
 	life   sync.Mutex // serializes Start, Stop and Restart, so that a channel is never stopped and started by two callers at once
 	cfg    config.Config
 	chains [config.Channels]*chain
 	hist   map[int][]histEntry   // earlier settings per channel (history.go)
 	need   [config.Channels]bool // channels whose settings changed in a way that needs their restart
 }
+
+// openSource opens the input of a channel (a variable so that a test can make it slow).
+var openSource = source.Open
 
 // New creates a runner; call Start to begin decoding.
 func New(dataDir string, cfg config.Config, st *store.Store, h Hooks) *Runner {
@@ -331,9 +335,19 @@ func (r *Runner) stopChain(i int) {
 	r.mu.Unlock()
 	if stop != nil {
 		stop()
-		<-done
+		select {
+		case <-done:
+		case <-time.After(stopWait):
+			// Every input stops reading when its channel is stopped, except one that cannot be interrupted (standard input
+			// waiting on a silent pipe). Rather than hang every later start, stop and restart (and the program's exit), the
+			// channel is given up: its goroutine ends by itself when the read returns.
+			r.logc(i, "warn", fmt.Sprintf("the channel did not stop within %v (its input does not answer); going on without waiting for it", stopWait))
+		}
 	}
 }
+
+// stopWait is how long stopping a channel waits for it to end.
+var stopWait = 10 * time.Second
 
 // Restart applies the current configuration to the channels whose settings need it (see Modify), by stopping and
 // starting them; with no such channel marked it restarts all. A channel that has been switched off stays stopped.
@@ -434,6 +448,10 @@ func (r *Runner) post(ch int, fn func(*engine.Engine)) bool {
 
 // Save writes the configuration to the settings file in the data directory.
 func (r *Runner) Save() error {
+	// One save at a time, each with the configuration as it is when it writes: the last write to finish holds the latest
+	// settings (two saves at once could otherwise leave the older ones on disk).
+	r.saveMu.Lock()
+	defer r.saveMu.Unlock()
 	cfg := r.Config()
 	return cfg.Save(filepath.Join(r.dir, SettingsFile))
 }
@@ -607,7 +625,7 @@ func (r *Runner) run(ctx context.Context, c *chain, cfg config.Config, cmds chan
 	if from := cfg.Input.SharedFrom; from > 0 {
 		src, err = r.openShared(ctx, from-1, cfg.Channel.FrequencyHz)
 	} else {
-		src, err = source.Open(ctx, cfg, source.WithRadios(r.Radios))
+		src, err = openSource(ctx, cfg, source.WithRadios(r.Radios))
 	}
 	if err != nil {
 		fail(err)
@@ -696,6 +714,12 @@ func (r *Runner) run(ctx context.Context, c *chain, cfg config.Config, cmds chan
 	c.scope.Store(eng.Scope())
 	c.rate.Store(math.Float64bits(src.SampleRate()))
 	c.up.Store(true)
+	// A setting changed while the input was being opened (seconds for a network receiver, longer while it cannot be reached)
+	// could not be sent to the engine: post only reaches a running channel. Apply the latest settings now, unless they need a
+	// restart (that one is pending then).
+	if latest := r.ChanConfig(c.idx); latest != cfg && !config.RestartNeededFor(cfg, latest, 0) {
+		eng.Reconfigure(latest)
+	}
 	defer func() { // commands still waiting will never run: tell their senders
 		c.up.Store(false)
 		for {

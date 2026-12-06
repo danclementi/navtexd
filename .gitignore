@@ -52,4 +52,5 @@ __pycache__/
 Thumbs.db
 .DS_Store
 
+__old_release_packages__/
 commit_message.txt

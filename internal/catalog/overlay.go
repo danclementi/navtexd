@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 
+	"navtex/internal/atomicfile"
 	"navtex/internal/stations"
 )
 
@@ -431,10 +432,7 @@ func writeOverlay(path string, ov Overlay) error {
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(path+".tmp", append(b, '\n'), 0o644); err != nil {
-		return err
-	}
-	return os.Rename(path+".tmp", path)
+	return atomicfile.Write(path, append(b, '\n'), 0o644)
 }
 
 // StationFields are what the operator may change in a station: not the fields that make up its key (frequency, NAVAREA, B1 letter,

@@ -45,6 +45,9 @@ server and a multi-client browser UI, comparable to YaND. Public GPL v3 project.
 - Station identification: `ident`, `catalog` (station table, selective logging), `stations`, `geo`, `astro`.
 - Text quality: `autocorr`, `vocab`, `textout`.
 - `testvec`, `clip`, `sysinfo` — test helpers, clip export, system info.
+- `atomicfile` — `atomicfile.Write` for settings, lists and other small files that are rewritten: a temporary file, flushed,
+  then renamed over the old one, so a crash never leaves a part of a file. Use it rather than `os.WriteFile` for any file
+  that is replaced.
 
 ## Commands
 - `go vet ./... && go test ./...` (the `internal/hpsdr` tests take about 30 s)

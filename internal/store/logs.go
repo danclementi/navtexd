@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"navtex/internal/atomicfile"
 )
 
 // --- system log ---
@@ -55,7 +57,7 @@ func (s *Store) Log(level, text string) SyslogEntry {
 			sb.WriteByte('\n')
 		}
 		s.logF.Close()
-		if os.WriteFile(path+".tmp", []byte(sb.String()), 0o644) == nil && os.Rename(path+".tmp", path) == nil {
+		if atomicfile.Write(path, []byte(sb.String()), 0o644) == nil {
 			s.logLines = len(s.sys)
 		}
 		s.logF, _ = os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0o644)

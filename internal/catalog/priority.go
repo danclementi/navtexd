@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+
+	"navtex/internal/atomicfile"
 )
 
 // PriorityFile holds the operator's priority list of stations in the data directory: the stations that the Timeline tab lists
@@ -73,7 +75,7 @@ func (c *Catalog) SetPriority(id int, on bool) error {
 	}
 	sort.Strings(keys)
 	b, _ := json.MarshalIndent(map[string]any{"stations": keys}, "", "  ")
-	if err := os.WriteFile(c.priorityPath(), b, 0o644); err != nil {
+	if err := atomicfile.Write(c.priorityPath(), b, 0o644); err != nil {
 		return err
 	}
 	c.prio = next

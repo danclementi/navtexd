@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"navtex/internal/atomicfile"
 	"navtex/internal/fsk"
 	"navtex/internal/iq"
 	"navtex/internal/segment"
@@ -800,8 +801,8 @@ func (c Config) JSON() []byte {
 	return append(b, '\n')
 }
 
-// Save writes the configuration to a JSON file.
-func (c Config) Save(path string) error { return os.WriteFile(path, c.JSON(), 0o644) }
+// Save writes the configuration to a JSON file, replacing it whole (a crash while saving leaves the previous settings).
+func (c Config) Save(path string) error { return atomicfile.Write(path, c.JSON(), 0o644) }
 
 // Field describes one option, for generating settings screens and help.
 type Field struct {

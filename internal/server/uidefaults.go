@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+
+	"navtex/internal/atomicfile"
 )
 
 // UIFileName is the file in the data directory that holds the display settings the operator chose as the defaults for every
@@ -102,12 +104,7 @@ func (u *uiStore) set(prefs map[string]string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	tmp := u.path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o644); err != nil {
-		return 0, err
-	}
-	if err := os.Rename(tmp, u.path); err != nil {
-		os.Remove(tmp)
+	if err := atomicfile.Write(u.path, b, 0o644); err != nil {
 		return 0, err
 	}
 	u.prefs = m

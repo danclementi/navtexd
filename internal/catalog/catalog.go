@@ -17,6 +17,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"navtex/internal/atomicfile"
 	"navtex/internal/gbcode"
 	"navtex/internal/geo"
 	"navtex/internal/ident"
@@ -319,7 +320,7 @@ func (c *Catalog) SetDisabled(ids []int) error {
 	}
 	sort.Strings(keys)
 	b, _ := json.MarshalIndent(map[string]any{"disabled": keys}, "", "  ")
-	if err := os.WriteFile(c.loggingPath(), b, 0o644); err != nil {
+	if err := atomicfile.Write(c.loggingPath(), b, 0o644); err != nil {
 		return err
 	}
 	c.disabled = next
@@ -587,10 +588,7 @@ func (c *Catalog) save() error {
 	}
 	c.ov.FileSHA = sumOf(b.Bytes())
 	if old, err := os.ReadFile(c.path); err != nil || !bytes.Equal(old, b.Bytes()) {
-		if err := os.WriteFile(c.path+".tmp", b.Bytes(), 0o644); err != nil {
-			return err
-		}
-		if err := os.Rename(c.path+".tmp", c.path); err != nil {
+		if err := atomicfile.Write(c.path, b.Bytes(), 0o644); err != nil {
 			return err
 		}
 	}

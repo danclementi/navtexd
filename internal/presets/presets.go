@@ -15,6 +15,7 @@ import (
 	"sync"
 	"unicode"
 
+	"navtex/internal/atomicfile"
 	"navtex/internal/when"
 )
 
@@ -181,10 +182,7 @@ func (s *Store) save() error {
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(s.path+".tmp", b, 0o644); err != nil {
-		return err
-	}
-	return os.Rename(s.path+".tmp", s.path)
+	return atomicfile.Write(s.path, b, 0o644)
 }
 
 // Set stores f in slot n (1 to Slots); a nil filter empties the slot.

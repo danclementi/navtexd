@@ -19,6 +19,7 @@ import (
 	"sync"
 	"time"
 
+	"navtex/internal/atomicfile"
 	"navtex/internal/clip"
 )
 
@@ -227,7 +228,7 @@ func (r *Recorder) writeMeta() error {
 	r.meta.Frames = int(r.frames)
 	r.meta.Seconds = math.Round(float64(r.frames)/r.cfg.Rate*10) / 10
 	js, _ := json.MarshalIndent(r.meta, "", "  ")
-	return os.WriteFile(strings.TrimSuffix(r.file, ".wav")+".json", append(js, '\n'), 0o644)
+	return atomicfile.Write(strings.TrimSuffix(r.file, ".wav")+".json", append(js, '\n'), 0o644) // (rewritten while recording: a crash leaves the last whole one)
 }
 
 func wavHeader(dataBytes uint32, rate uint32) []byte {

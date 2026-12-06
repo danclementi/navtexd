@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+	"time"
 	"unsafe"
 )
 
@@ -29,6 +30,7 @@ var (
 	pCreateEvent  = kernel32.NewProc("CreateEventW")
 	pCloseHandle  = kernel32.NewProc("CloseHandle")
 	pWaitForEvent = kernel32.NewProc("WaitForSingleObject")
+	pSetEvent     = kernel32.NewProc("SetEvent")
 )
 
 const (
@@ -122,6 +124,7 @@ type winCap struct {
 	cur     []byte
 	closed  bool
 	started bool
+	waiting int // Reads waiting on ev (under mu): Close does not close ev while one is
 }
 
 func open(name string, rate float64, channels int) (ReadCloser, error) {
@@ -182,14 +185,25 @@ func open(name string, rate float64, channels int) (ReadCloser, error) {
 }
 
 // Read returns captured bytes, blocking until a buffer has been filled.
+//
+// Close is called from another goroutine (when the channel stops) while a Read may be running, so everything that touches
+// the device or the buffers is done under mu; only the wait for the next buffer is not. Close therefore never takes the
+// device away in the middle of a Read, and it does not close the event while a Read waits on it.
 func (c *winCap) Read(p []byte) (int, error) {
 	for len(c.cur) == 0 {
-		if c.isClosed() {
+		c.mu.Lock()
+		if c.closed {
+			c.mu.Unlock()
 			return 0, io.EOF
 		}
 		h := c.hdrs[c.next]
 		if h.Flags&whdrDone == 0 {
+			c.waiting++
+			c.mu.Unlock()
 			pWaitForEvent.Call(c.ev, 100)
+			c.mu.Lock()
+			c.waiting--
+			c.mu.Unlock()
 			continue
 		}
 		n := int(h.BytesRecorded)
@@ -198,16 +212,11 @@ func (c *winCap) Read(p []byte) (int, error) {
 		h.Flags &^= whdrDone
 		pAddBuffer.Call(c.h, uintptr(unsafe.Pointer(h)), unsafe.Sizeof(*h))
 		c.next = (c.next + 1) % numBuffers
+		c.mu.Unlock()
 	}
 	n := copy(p, c.cur)
 	c.cur = c.cur[n:]
 	return n, nil
-}
-
-func (c *winCap) isClosed() bool {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.closed
 }
 
 func (c *winCap) Close() error {
@@ -217,8 +226,8 @@ func (c *winCap) Close() error {
 		return nil
 	}
 	c.closed = true
-	c.mu.Unlock()
 	if c.h == 0 {
+		c.mu.Unlock()
 		return errors.New("not open")
 	}
 	pStop.Call(c.h)
@@ -229,6 +238,19 @@ func (c *winCap) Close() error {
 		}
 	}
 	pClose.Call(c.h)
+	c.h = 0
+	pSetEvent.Call(c.ev) // (wakes a Read that waits: it then sees closed)
+	c.mu.Unlock()
+	// the event is closed once no Read waits on it (a wait lasts at most 100 ms; a Read that comes later sees closed first)
+	for i := 0; i < 50; i++ {
+		c.mu.Lock()
+		w := c.waiting
+		c.mu.Unlock()
+		if w == 0 {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
 	pCloseHandle.Call(c.ev)
 	return nil
 }

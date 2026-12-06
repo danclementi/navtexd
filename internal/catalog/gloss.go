@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"unicode/utf8"
+
+	"navtex/internal/atomicfile"
 )
 
 // GlossFileName is the operator's glossary, inside the data directory: an English meaning for keywords (those of the
@@ -129,8 +131,5 @@ func (c *Catalog) SetGloss(keyword, text string) error {
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(c.glossPath+".tmp", append(b, '\n'), 0o644); err != nil {
-		return err
-	}
-	return os.Rename(c.glossPath+".tmp", c.glossPath)
+	return atomicfile.Write(c.glossPath, append(b, '\n'), 0o644)
 }

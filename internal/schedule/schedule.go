@@ -17,6 +17,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"navtex/internal/atomicfile"
 	"navtex/internal/when"
 )
 
@@ -211,10 +212,7 @@ func (s *Store) Replace(in []Entry) error {
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(s.path+".tmp", b, 0o644); err != nil {
-		return err
-	}
-	if err := os.Rename(s.path+".tmp", s.path); err != nil {
+	if err := atomicfile.Write(s.path, b, 0o644); err != nil {
 		return err
 	}
 	s.entries = out

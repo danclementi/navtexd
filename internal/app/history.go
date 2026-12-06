@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"navtex/internal/atomicfile"
 	"navtex/internal/config"
 )
 
@@ -38,7 +39,7 @@ func (r *Runner) histLoad() {
 
 func (r *Runner) histSave() {
 	if b, err := json.MarshalIndent(r.hist, "", " "); err == nil {
-		_ = os.WriteFile(r.histPath(), b, 0o644)
+		_ = atomicfile.Write(r.histPath(), b, 0o644)
 	}
 }
 
