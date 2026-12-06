@@ -409,8 +409,17 @@
     }
     if (multiOn()) { // which channel this graph shows
       const nm = (CH.controls && (CH.controls.label || CH.controls.name)) || `Channel ${ch + 1}`;
-      g.font = (mini ? "bold 10px " : "bold 18px ") + FONT; g.textBaseline = "top"; g.textAlign = "right"; g.fillStyle = cssVar("--spec-ink"); g.globalAlpha = 0.9;
-      g.fillText(nm, mini ? L + pw - 4 : w - 12, T + 2); // (big graph: right edge in line with the LOG / LIN buttons) g.globalAlpha = 1; g.textAlign = "left";
+      g.font = (mini ? "bold 10px " : "bold 18px ") + FONT; g.textBaseline = "top"; g.fillStyle = cssVar("--spec-ink"); g.globalAlpha = 0.9;
+      if (mini) { // the channel at the top left, its comment (Options, Channel) at the top right, cut short where the two would meet
+        g.textAlign = "left"; g.fillText(nm, L + 4, T + 2);
+        const note = (CH.controls && CH.controls.note) || "";
+        let room = pw - 8 - g.measureText(nm).width - 12, txt = note;
+        if (txt && g.measureText(txt).width > room) { while (txt.length > 1 && g.measureText(txt + "\u2026").width > room) txt = txt.slice(0, -1); txt = txt.length > 1 ? txt + "\u2026" : ""; }
+        if (txt) { g.textAlign = "right"; g.fillText(txt, L + pw - 4, T + 2); }
+      } else {
+        g.textAlign = "right"; g.fillText(nm, w - 12, T + 2); // (big graph: right edge in line with the LOG / LIN buttons)
+      }
+      g.globalAlpha = 1; g.textAlign = "left";
     }
   }
   // The big spectrum: drag the carrier marker (administrators, autotune off), drag the background to pan, wheel to zoom,
