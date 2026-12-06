@@ -228,8 +228,8 @@ func (s *Store) ImportRecords(recs []*Record, replace bool) (ImportResult, error
 	}
 	res := ImportResult{Read: len(recs)}
 	if replace {
-		// The backup and the replacement are made on the one write connection (see openDB), taken first: records that the
-		// decoder stores meanwhile wait until the replacement is done, so the backup holds every record that is deleted below
+		// The backup and the replacement are made on the one write connection (see openDB), taken first: records stored
+		// meanwhile (by the Runner's record queue, never the decoding itself) wait until the replacement is done, so the backup holds every record that is deleted below
 		// and nothing is stored between the backup and the delete.
 		ctx := context.Background()
 		conn, err := s.wdb.Conn(ctx)

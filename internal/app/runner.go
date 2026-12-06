@@ -22,7 +22,6 @@ import (
 	"navtex/internal/compare"
 	"navtex/internal/config"
 	"navtex/internal/engine"
-	"navtex/internal/gbcode"
 	"navtex/internal/hpsdr"
 	"navtex/internal/ident"
 	"navtex/internal/iq"
@@ -77,6 +76,7 @@ type chain struct {
 	isIQ   atomic.Bool                // the running source delivers I/Q (not real audio)
 	tap    atomic.Pointer[source.Tap] // set while other channels take this channel's input
 	up     atomic.Bool                // the engine is running and takes commands (see Do)
+	stored atomic.Int64               // records of this run stored (for the log line when it stops)
 	panics atomic.Int64               // how many times the channel stopped on an internal error (see ownerRestarted)
 
 	// guarded by Runner.mu
@@ -101,6 +101,7 @@ type Runner struct {
 	Keep func(store.Record) bool
 
 	corr *autocorr.Corrector
+	in   intake // stores the finished records of all channels (records.go)
 
 	cmpMu  sync.Mutex
 	cmp    *compare.Comparer
@@ -128,6 +129,14 @@ func New(dataDir string, cfg config.Config, st *store.Store, h Hooks) *Runner {
 	for i := range r.chains {
 		r.chains[i] = &chain{idx: i}
 	}
+	r.in.process = func(rec store.Record) {
+		if r.storeRecord(rec) {
+			r.chains[rec.Rcv].stored.Add(1)
+		}
+	}
+	r.in.onPanic = func(v any, stack []byte) {
+		r.log("error", fmt.Sprintf("internal error while storing a record (it was skipped): %v\n%s", v, stack))
+	}
 	return r
 }
 
@@ -149,38 +158,6 @@ func (r *Runner) Corrector() (*autocorr.Corrector, autocorr.Config) {
 		r.log("info", fmt.Sprintf("autocorrect: vocabulary now has %d words", r.corr.Size()))
 	}
 	return r.corr, AutocorrConfig(a)
-}
-
-// chineseHz is the carrier of the national NAVTEX service of China.
-const chineseHz = 486000
-
-// Correct fills in the autocorrected text of a record (the raw lines are not touched). It returns what was corrected.
-func (r *Runner) Correct(rec *store.Record) []string {
-	// The national service of China (486 kHz only) sends GB 2312 characters as three letters each. Other channels are never
-	// read that way: a test of "looks Chinese" took a Spanish forecast for it.
-	if lines := rec.EffectiveLines(); rec.Channel == chineseHz {
-		wrap := r.ChanConfig(rec.Rcv).Segment.MaxLineChars
-		if wrap < 20 {
-			wrap = 200
-		}
-		if text, ok := gbcode.DecodeChinese(lines, wrap); ok {
-			rec.Corrected = strings.Join(text, "\n")
-			return nil
-		}
-	}
-	c, cfg := r.Corrector()
-	body, notes := c.Body(rec.EffectiveLines(), cfg) // the operator's revisions count, the raw lines are not touched
-	if f := rec.StartFix; f != "" {                  // the repaired start is shown like any repaired word
-		if body == "" {
-			body = strings.Join(rec.EffectiveLines(), "\n")
-		}
-		if strings.HasPrefix(body, f) {
-			body = "[ZCZC]" + body[len(f):]
-			notes = append(notes, f+" corrected to ZCZC")
-		}
-	}
-	rec.Corrected = body
-	return notes
 }
 
 // Config returns a copy of the current configuration.
@@ -665,7 +642,7 @@ func (r *Runner) run(ctx context.Context, c *chain, cfg config.Config, cmds chan
 	sysVal := -1.0
 	var cpuVal float64
 	var cpuAt time.Time
-	stored := 0
+	c.stored.Store(0)
 	var recSetup engine.RecordSetup
 	if src.Start.IsZero() { // only a live input is recorded; a file is already a recording
 		recSetup = engine.RecordSetup{Dir: r.dir, Channel: c.idx + 1, Software: "navtexd", Settings: func() json.RawMessage { return r.decodeSettings(c.idx) }}
@@ -684,9 +661,10 @@ func (r *Runner) run(ctx context.Context, c *chain, cfg config.Config, cmds chan
 			}
 		},
 		Record: func(sr segment.Record) {
-			if r.storeRecord(c.idx, sr, wallAt) {
-				stored++
-			}
+			// converted here (the wall times need the engine's clock, the comment is the one of now), stored by the queue
+			rec := toStore(sr, r.ChanConfig(c.idx), wallAt)
+			rec.Rcv = c.idx
+			r.queueRecord(c, rec)
 		},
 		Meters: func(m engine.Meters) {
 			if m.Carrier.Have {
@@ -833,8 +811,9 @@ loop:
 		r.finishClip(c, ring, src)
 	}
 	eng.Flush()
+	r.in.flush() // the records of this channel are in the database before it says it has stopped
 	sum := eng.Summary()
-	log("info", fmt.Sprintf("stop: %.1f s, %d records stored, %d locked symbols, carrier %+.1f Hz, bit order %v", sum.Seconds, stored, sum.SymbolsLocked, sum.FinalF0, sum.Order))
+	log("info", fmt.Sprintf("stop: %.1f s, %d records stored, %d locked symbols, carrier %+.1f Hz, bit order %v", sum.Seconds, c.stored.Load(), sum.SymbolsLocked, sum.FinalF0, sum.Order))
 	st := State{Info: src.Info, Since: time.Now().UTC()}
 	switch {
 	case endErr != nil:
@@ -865,84 +844,6 @@ func (r *Runner) openShared(ctx context.Context, owner int, chHz float64) (*sour
 		case <-time.After(50 * time.Millisecond):
 		}
 	}
-}
-
-// storeRecord completes, corrects, filters and stores one finished message or fragment, logging what happened. It
-// reports whether the record was stored.
-func (r *Runner) storeRecord(ch int, sr segment.Record, wallAt func(float64) time.Time) bool {
-	full := r.Config()
-	cfg := full.ForChannel(ch)
-	rec := toStore(sr, cfg, wallAt)
-	rec.Rcv = ch
-	if r.Enrich != nil {
-		r.Enrich(&rec)
-	}
-	notes := r.Correct(&rec)
-	sc := cfg.Segment
-	var known func(string) bool
-	if rec.Kind == "fragment" && sc.MinFragmentWords > 0 && useVocab(sc.FragVocab, cfg.Channel.FrequencyHz) {
-		known = r.corr.Known
-	}
-	if keep, n := fragmentKept(rec, sc, known); !keep {
-		r.log("info", fmt.Sprintf("DATABASE: fragment not stored (%d word(s) of %d+ letters, %d needed).", n, sc.FragWordLetters, sc.MinFragmentWords))
-		return false
-	}
-	head := strings.TrimSpace(rec.B1 + rec.B2 + rec.Serial)
-	if head == "" {
-		head = "???"
-	}
-	if r.Keep != nil && !r.Keep(rec) {
-		r.log("info", fmt.Sprintf("DATABASE: %s %s/%s not stored (selective logging).", rec.Kind, head, rec.Station))
-		return false
-	}
-	saved, err := r.st.Add(rec)
-	if err != nil {
-		r.log("error", "cannot store record: "+err.Error())
-		return false
-	}
-	switch {
-	case saved.Kind == "fragment":
-		r.log("info", fmt.Sprintf("DATABASE: fragment stored (%d lines).", len(saved.Lines)))
-	case saved.B1 == "":
-		r.log("info", fmt.Sprintf("DATABASE: no valid ID-char for %s/%d, %s stored.", head, saved.NavArea, saved.Kind))
-	case saved.StationID == 0:
-		r.log("info", fmt.Sprintf("DATABASE: %s %s/UNID stored, station could not be identified.", saved.Kind, head))
-	default:
-		r.log("info", fmt.Sprintf("DATABASE: %s %s/%s stored (%s).", saved.Kind, head, saved.Station, saved.IdentMethod))
-	}
-	for i, n := range notes {
-		if i == 12 {
-			r.log("info", fmt.Sprintf("autocorrect: ... and %d more words", len(notes)-i))
-			break
-		}
-		r.log("info", "autocorrect: "+n)
-	}
-	if r.h.Record != nil {
-		r.h.Record(saved)
-	}
-	r.compareAdd(ch, saved)
-	return true
-}
-
-// toStore converts a segmenter record. cfg is the configuration of the channel that received it: the record carries the
-// operator's comment and the channel's own comment.
-func toStore(r segment.Record, cfg config.Config, wallAt func(float64) time.Time) store.Record {
-	comment := cfg.Operator.Comment
-	if c := strings.TrimSpace(cfg.Channel.Comment); c != "" {
-		if comment != "" {
-			comment += "; "
-		}
-		comment += c
-	}
-	rec := store.Record{
-		Channel:  int(math.Round(cfg.Channel.FrequencyHz)),
-		Received: wallAt(r.StartS), End: wallAt(r.EndS),
-		Kind: r.Kind.String(), B1: r.B1, B2: r.B2, Serial: r.Serial, StartFix: r.StartFix, Quality: store.F2(r.Quality), Comment: comment,
-	}
-	for _, l := range r.Lines {
-		rec.Lines = append(rec.Lines, store.Line{Time: wallAt(l.StreamS), Quality: store.F2(l.Quality), Text: l.Text})
-	}
-	return rec
 }
 
 // Log writes a line to the system log (and the hooks).
