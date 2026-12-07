@@ -459,6 +459,8 @@ func (s *Server) handler(tunnel bool) http.Handler {
 	mux.HandleFunc("GET /api/state", s.viewer(tunnel, func(w http.ResponseWriter, r *http.Request, id Identity) { writeJSON(w, 200, s.hello(id)) }))
 	mux.HandleFunc("GET /api/events", s.events(tunnel))
 	s.recordRoutes(mux, tunnel)
+	s.maintenanceRoutes(mux, tunnel)
+	s.stationRoutes(mux, tunnel)
 	s.presetRoutes(mux, tunnel)
 	s.scheduleRoutes(mux, tunnel)
 	s.extraRoutes(mux, tunnel)

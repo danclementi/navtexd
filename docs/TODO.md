@@ -6,10 +6,21 @@ A running list. Move finished items to the bottom or delete them.
 - **Tests that run everywhere:** the decoder regression tests (block invariance, end to end, receiver, decoder; 17 tests)
   skip when `testdata/` recordings are absent, which is the case in a fresh clone. Write a small Go test helper that
   synthesises SITOR-B / FSK audio (known text, adjustable SNR, carrier offset, drift, impulse noise) so they always run.
-- **Coverage:** `app` (runner) 13 %, `catalog` 30 %, `server` 55 %; add tests with a fake source.
+- **Coverage** (December 2026): `source` 22 %, `app` about 50 %, `catalog` 65 %, `server` 72 %, `capture` none (it needs a
+  sound card); the rest is above 75 %. `app` tests can now replace the input with `openSource` (see `lifecycle_test.go`).
 - **Input watchdog: reopen.** The watchdog now only warns (`input.watchdog_s`). Optionally reopen the input by itself when
   it stalls (needs a way to unblock a read that never returns).
 - **Retest** the packet-loss burst reporting on the other radios.
+
+## Next (after the v0.12 code review, SERVER_DESIGN section 59)
+- **Windows audio input:** the change that lets `Close` and `Read` meet safely (`capture_windows.go`) is not run by any
+  test; check on a real sound card: start, stop and restart a channel several times, and Restart all.
+- **An end-to-end check through the Runner:** the record queue was checked by decoding the corpus clips through a Runner
+  and comparing the stored records before and after (all identical). That check is not in the repo; a `navtexeval` mode
+  that runs the clips through `app.Runner` (segmenter, identification, autocorrection, store) would measure what the server
+  stores, which the harness does not (see eval/README.md, Caveats).
+- **Left as they are on purpose:** the identification strictness is a process-wide atomic setting (one Runner per process);
+  the `control` handler's switch (173 lines) and `log.js` (1700 lines) are long but not fragile; split them when they next grow.
 
 ## Next (channels)
 Four channels exist (`extra.*`, SERVER_DESIGN section 33); still to do:

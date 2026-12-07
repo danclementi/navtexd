@@ -78,3 +78,7 @@ live channel did; without `-saved` the defaults are used, which is what the base
 * Unreadable characters and messages are measures of the text, not of the signal: a clip with no messages can still
   show a large gain in readable text. Always look at the text of anything that moved.
 * The corpus is small. A change that is neutral here can still hurt a signal that is not in it.
+* It runs the decoder as the console program does (`internal/pipeline`): the messages are counted by its simple
+  ZCZC..NNNN parser (`internal/navtex`), not by the segmenter that the server uses (`internal/segment`, which also
+  recognises a damaged ZCZC and makes fragments of text outside a message). The decoded text is the same in both; what
+  the server does with it (identification, autocorrection, the Chinese reader, the record queue) is not measured here.
