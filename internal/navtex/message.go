@@ -1,7 +1,11 @@
 // Package navtex extracts NAVTEX messages (ZCZC B1B2B3B4 ... NNNN) from a stream of decoded text.
 package navtex
 
-import "strings"
+import (
+	"strings"
+
+	"navtex/internal/textmark"
+)
 
 // Message is one NAVTEX message. Every ZCZC starts a new message. A message normally ends with NNNN (Complete);
 // one cut short by the next ZCZC or by the end of the stream is still reported, with Complete false.
@@ -48,7 +52,7 @@ func SplitHeader(raw string) (station, subject, serial, body string) {
 	// with the space really missing, the header fits from the first character and nothing is dropped.
 	if headerFit(rs, 1) >= 3 && headerFit(rs, 1) > headerFit(rs, 0) {
 		rs = rs[1:]
-	} else if len(rs) >= 3 && (rs[0] == '~' || rs[0] == '*') && isUpper(rs[1]) && isUpper(rs[2]) {
+	} else if len(rs) >= 3 && textmark.IsUnreadable(rs[0]) && isUpper(rs[1]) && isUpper(rs[2]) {
 		rs = rs[1:] // (a mark before two letters, with a damaged serial)
 	}
 	rs = []rune(strings.TrimLeft(string(rs), " \t\r\n")) // runes, so that a header with non-ASCII letters is never cut in the middle of one

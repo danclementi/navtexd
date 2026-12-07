@@ -6,6 +6,8 @@ package compare
 import (
 	"fmt"
 	"strings"
+
+	"navtex/internal/textmark"
 )
 
 // Op is one difference between text A and text B.
@@ -28,7 +30,7 @@ func Normalize(s string) []rune {
 			}
 			space = true
 			continue
-		case r == '*':
+		case textmark.IsUnreadable(r): // (a figure mark too: it was printed as ~ before it named the letter)
 			r = '~'
 		}
 		out = append(out, r)

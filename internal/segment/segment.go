@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"navtex/internal/navtex"
+	"navtex/internal/textmark"
 )
 
 // Kind classifies a record.
@@ -175,9 +176,9 @@ func fullWidthEnd(lines []Line) bool {
 func damagedEnd(t []rune) bool {
 	marks := 0
 	for _, r := range t {
-		switch r {
-		case 'N':
-		case '~', '*':
+		switch {
+		case r == 'N':
+		case textmark.IsUnreadable(r):
 			marks++
 		default:
 			return false
@@ -227,7 +228,7 @@ func damagedStart(rs []rune) (idx, n int, ok bool) {
 	if len(rs) < 8 {
 		return 0, 0, false
 	}
-	mark := func(r rune) bool { return r == '~' || r == '*' }
+	mark := textmark.IsUnreadable
 	id := rs[len(rs)-4:]
 	for i, r := range id {
 		if i < 2 && !(r >= 'A' && r <= 'Z' || mark(r)) || i >= 2 && !(r >= '0' && r <= '9' || mark(r)) {

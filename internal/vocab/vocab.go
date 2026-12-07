@@ -11,6 +11,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"navtex/internal/textmark"
 )
 
 // Options select which words are collected.
@@ -22,8 +24,8 @@ type Options struct {
 // DefaultOptions are the YaND word lengths and a word seen in at least three different lines.
 func DefaultOptions() Options { return Options{MinLen: 5, MaxLen: 16, MinLines: 3} }
 
-// CleanLine reports whether a received line is free of reception errors: no unreadable-character marks ('~', '*', '?')
-// or lost-shift marks ("{}"), and only characters that NAVTEX can carry as text.
+// CleanLine reports whether a received line is free of reception errors: no unreadable-character marks ('~', '*', the
+// figure marks of textmark), no lost-shift marks ("{}"), and only characters that NAVTEX can carry as text.
 func CleanLine(s string) bool {
 	if strings.Contains(s, "{}") {
 		return false
@@ -31,6 +33,8 @@ func CleanLine(s string) bool {
 	for _, r := range s {
 		switch {
 		case r >= 'A' && r <= 'Z', r >= '0' && r <= '9', r == ' ':
+		case textmark.IsUnreadable(r): // ('&' and ';' are figure marks: a letter received in the figures shift)
+			return false
 		case strings.ContainsRune(`.,:;/-+()'=%&"`, r):
 		default:
 			return false

@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"navtex/internal/sitor"
+	"navtex/internal/textmark"
 	"navtex/internal/vocab"
 )
 
@@ -145,7 +146,7 @@ type Fix struct {
 	End   int      `json:"e"`
 }
 
-func isMark(b byte) bool { return b == '~' || b == '*' }
+func isMark(b byte) bool { return textmark.IsUnreadableByte(b) }
 
 // match reports whether word w fits pattern p (same length; marks in p match any letter).
 func match(p string, w string) bool {
@@ -262,7 +263,13 @@ type revToken struct {
 // words, and ends at a number, at a word that reads as it is, and at anything else it cannot tell.
 func (c *Corrector) Reversals(line string, cfg Config) []Reversal {
 	var toks []revToken
-	if marks := strings.Count(line, "~"); marks*100 > 20*len(strings.ReplaceAll(line, " ", "")) {
+	marks := 0
+	for _, r := range line {
+		if textmark.IsUnreadable(r) && r != textmark.Star { // (the figure marks count: they were printed as ~ before they named the letter)
+			marks++
+		}
+	}
+	if marks*100 > 20*len(strings.ReplaceAll(line, " ", "")) {
 		return nil // too many unreadable characters (more than one in five): noise, not text in the wrong shift
 	}
 	c.mu.RLock()
@@ -344,7 +351,12 @@ func (c *Corrector) classify(line string, i, j int, cfg Config) revToken {
 	if hasCap(rs) {
 		return t // a word as it is (or cannot be told)
 	}
-	if numberLike(strings.NewReplacer("~", "0", "*", "0").Replace(tok)) { // (an unreadable character in a number is still a figure)
+	if numberLike(strings.Map(func(r rune) rune {
+		if textmark.IsUnreadable(r) {
+			return '0'
+		}
+		return r
+	}, tok)) { // (an unreadable character in a number is still a figure)
 		if tok == "59" { // TO is the commonest short word; a real 59 between two words decoded in the wrong shift is rare
 			t.kind, t.text = tkTo, "TO"
 		}

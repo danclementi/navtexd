@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"navtex/internal/textmark"
 )
 
 // The regression oracle: the soft bit streams of the navtex-rs test vectors (captured from the Python reference decoder)
@@ -175,6 +177,7 @@ func TestMatchesReferenceLock(t *testing.T) {
 			}
 			var text strings.Builder
 			for i := range got {
+				got[i].Ch = asReference(got[i].Ch)
 				if got[i].BitIndex != wc[i].bit || got[i].Ch != wc[i].ch {
 					t.Fatalf("%s %s: character %d is %q at %d, want %q at %d", v.name, set, i, got[i].Ch, got[i].BitIndex, wc[i].ch, wc[i].bit)
 				}
@@ -255,4 +258,18 @@ func TestHelpers(t *testing.T) {
 	if n != 32 {
 		t.Errorf("traffic codes: %d", n)
 	}
+}
+
+// asReference turns what the lock prints into what the reference (navtex-rs) printed: it has no marks, so a conflict
+// is '!', the letters D, F, G and H in the figures shift are unreadable and J there is the bell.
+func asReference(r rune) rune {
+	switch {
+	case r == textmark.Conflict:
+		return '!'
+	case r == ';':
+		return '\a'
+	case textmark.IsFigure(r):
+		return '~'
+	}
+	return r
 }

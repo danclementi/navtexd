@@ -1,40 +1,18 @@
 package softlock
 
+import "navtex/internal/textmark"
+
 // combiner decides one character from its two copies by adding their soft values bit by bit, and keeps the
 // letters/figures shift state between characters.
 type combiner struct {
 	letters bool
 	eol     bool // a line end returns to the letters shift (Chinese text: the digits of the header come in the figures shift, the text is all letters)
-	marks   bool // letters that have no figure print a mark that says which letter it was (FigureMark), and a conflict prints ConflictMark
 }
 
-// newCombiner makes a combiner. eol is the Chinese-text setting (UnshiftOnLine); it also turns on the lossless marks for the
-// letters D, F, G, H and J in the figures shift, because that is where a misread shift has to be undone by hand.
-// TODO(marks): switch the marks on for the other channels too (see docs/SERVER_DESIGN.md, "lossless figures marks").
-func newCombiner(eol bool) combiner { return combiner{letters: true, eol: eol, marks: eol} }
-
-// ConflictMark is printed (with marks on) where the two copies of a character each look valid but differ. It is not '!' (that is
-// the mark of F in the figures shift) and not '?' (the figure of B).
-const ConflictMark = '@'
-
-// FigureMark gives what a letter prints in the figures shift where the standard assigns no figure: D '$', F '!', G '&',
-// H '#', J ';'. Second result false for the other letters.
-func FigureMark(letter rune) (rune, bool) {
-	m, ok := figureMarks[letter]
-	return m, ok
-}
-
-var figureMarks = map[rune]rune{'D': '$', 'F': '!', 'G': '&', 'H': '#', 'J': ';'}
-
-// LetterOfMark is the inverse of FigureMark.
-func LetterOfMark(mark rune) (rune, bool) {
-	for l, m := range figureMarks {
-		if m == mark {
-			return l, true
-		}
-	}
-	return 0, false
-}
+// newCombiner makes a combiner. eol is the Chinese-text setting (UnshiftOnLine). In the figures shift the letters that
+// have no figure print a mark that says which letter it was (textmark.Figure), and a conflict prints textmark.Conflict, on
+// every channel: text decoded in the wrong shift can then be turned back into its letters without loss.
+func newCombiner(eol bool) combiner { return combiner{letters: true, eol: eol} }
 
 // combine returns the character to print for the pair (dx, rx: seven soft values each, first bit first, positive = 1).
 // ok is false when the pair prints nothing (a pair of phasing signals, a shift, idle filler). '~' means an error; '!'
@@ -63,10 +41,7 @@ func (c *combiner) combine(dxSoft, rxSoft *[7]float64) (ch rune, ok bool) {
 	case dxValid && rxValid && dx == rx:
 		chosen = dx
 	case dxValid && rxValid:
-		if c.marks {
-			return ConflictMark, true
-		}
-		return '!', true
+		return textmark.Conflict, true
 	case dxValid:
 		chosen = dx
 	case rxValid:
@@ -96,11 +71,11 @@ func (c *combiner) decode(code Code) (rune, bool) {
 	case ctlBlank:
 		return 0, false
 	}
-	if c.marks && !c.letters {
+	if !c.letters {
 		for _, t := range traffic {
 			if t.code == code {
-				if m, ok := figureMarks[t.letter]; ok {
-					return m, true // (J too: the bell is not printed without marks)
+				if m, ok := textmark.Figure(t.letter); ok {
+					return m, true // (J too: its figure is the bell, which is not printed)
 				}
 			}
 		}

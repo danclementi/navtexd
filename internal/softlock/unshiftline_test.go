@@ -33,9 +33,9 @@ func TestCombinerUnshiftOnLine(t *testing.T) {
 	}
 }
 
-// With the marks on (the 486 kHz channel) the letters that have no figure are not lost in the figures shift: D, F, G, H and J
-// print a mark that names the letter, so that reversing a stretch received in the wrong shift gives the letters back. Without
-// the marks (every other channel) D, F, G and H are unreadable and J is the bell, as before.
+// The letters that have no figure are not lost in the figures shift, on every channel (with and without the Chinese line
+// rule): D, F, G, H and J print a mark that names the letter, so that reversing a stretch received in the wrong shift gives
+// the letters back.
 func TestCombinerFigureMarks(t *testing.T) {
 	code := func(r rune) Code {
 		for _, x := range traffic {
@@ -48,37 +48,24 @@ func TestCombinerFigureMarks(t *testing.T) {
 	}
 	fig := controls[3].code
 	want := map[rune]rune{'D': '$', 'F': '!', 'G': '&', 'H': '#', 'J': ';'}
-	for _, marks := range []bool{false, true} {
-		c := newCombiner(marks)
+	for _, eol := range []bool{false, true} {
+		c := newCombiner(eol)
 		c.decode(fig)
 		for l, m := range want {
-			ch, ok := c.decode(code(l))
-			exp, expOK := '~', true
-			if l == 'J' {
-				exp = '\a'
-			}
-			if marks {
-				exp = m
-			}
-			if ch != exp || ok != expOK {
-				t.Errorf("marks=%v: %c in the figures shift read %q, want %q", marks, l, ch, exp)
+			if ch, ok := c.decode(code(l)); ch != m || !ok {
+				t.Errorf("eol=%v: %c in the figures shift read %q, want %q", eol, l, ch, m)
 			}
 		}
 		// the letters shift is untouched, and the figures that do exist stay what they were
 		c.decode(fig) // the shift is still figures
 		if ch, _ := c.decode(code('A')); ch != '-' {
-			t.Errorf("marks=%v: A in the figures shift read %q", marks, ch)
+			t.Errorf("eol=%v: A in the figures shift read %q", eol, ch)
 		}
 		c.decode(controls[2].code) // letters
 		for l := range want {
 			if ch, _ := c.decode(code(l)); ch != l {
-				t.Errorf("marks=%v: %c in the letters shift read %q", marks, l, ch)
+				t.Errorf("eol=%v: %c in the letters shift read %q", eol, l, ch)
 			}
-		}
-	}
-	for l, m := range want {
-		if back, ok := LetterOfMark(m); !ok || back != l {
-			t.Errorf("LetterOfMark(%q) = %q, want %q", m, back, l)
 		}
 	}
 }

@@ -20,6 +20,7 @@ import (
 	"navtex/internal/config"
 	"navtex/internal/pipeline"
 	"navtex/internal/source"
+	"navtex/internal/textmark"
 )
 
 // Case is one run of the decoder: a clip, how to tune to it and which options differ from the defaults. A clip can
@@ -146,7 +147,7 @@ func tuning(dir string, c Case) (khz, centre float64) {
 type Result struct {
 	Seconds    float64 `json:"seconds"`
 	Chars      int     `json:"chars"`      // decoded characters, white space not counted
-	Unreadable int     `json:"unreadable"` // of them unreadable ('~')
+	Unreadable int     `json:"unreadable"` // of them unreadable ('~', or a figure mark: textmark.IsUnreadable)
 	Messages   int     `json:"messages"`   // complete messages (ZCZC .. NNNN)
 	MessageIDs string  `json:"message_ids,omitempty"`
 	Locked     int64   `json:"locked_symbols"`
@@ -246,7 +247,7 @@ func RunWith(ctx context.Context, dir string, c Case, base config.Config, extra 
 			continue
 		}
 		r.Chars++
-		if ch == '~' {
+		if textmark.IsUnreadable(ch) { // ('~', and the figure marks, printed as '~' before they named the letter)
 			r.Unreadable++
 		}
 	}

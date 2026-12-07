@@ -23,6 +23,7 @@ import (
 
 	"navtex/internal/geo"
 	"navtex/internal/stations"
+	"navtex/internal/textmark"
 )
 
 // Scoring constants.
@@ -200,7 +201,7 @@ func hit(text, kw string) bool {
 // fuzzyMinLen is the shortest keyword that is looked for in text with unreadable characters.
 const fuzzyMinLen = 5
 
-func isMark(b byte) bool { return b == '~' || b == '*' }
+func isMark(b byte) bool { return textmark.IsUnreadableByte(b) }
 
 // fuzzyHit reports whether keyword kw occurs in text when each unreadable character ('~' or '*') of the text may stand for
 // one letter of the keyword (a character that was damaged) or for none (a character that is not part of the word: a

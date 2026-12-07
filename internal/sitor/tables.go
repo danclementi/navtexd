@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"navtex/internal/softlock"
+	"navtex/internal/textmark"
 )
 
 // Control tokens produced by the tables; they never reach the text output except LTRS/FIGS which switch shift.
@@ -212,9 +212,10 @@ var validPatterns = func() []uint8 {
 
 // Reverse swaps the shift of each character: letters become the figures or symbols sent with the same code and the
 // other way round. It repairs text that was decoded in the wrong shift (e.g. "-`54-(#-,J4-$89" for ASTRAKHAN RADIO).
-// Characters without a counterpart (spaces, line ends, "~") are unchanged. The letter D (code ENQ in figures, which the
-// decoder does not print) becomes "$" and "$" becomes D. F, G and J become "!", "&" and ";", and these with "#" (H) read back as
-// the letters: they are what the soft decoder prints for the letters that have no figure (on the 486 kHz channel).
+// Characters without a counterpart (spaces, line ends, "~") are unchanged. The letters that have no figure, D, F, G, H and
+// J, become the marks that the soft decoder prints for them in the figures shift ("$", "!", "&", "#", ";",
+// textmark.Figure), except H, whose code in the figures shift the table gives as the pound sign; the marks and the pound
+// sign read back as the letters.
 func Reverse(s string) string {
 	toFig, toLet := map[rune]rune{}, map[rune]rune{}
 	for code, l := range LTRS {
@@ -227,16 +228,14 @@ func Reverse(s string) string {
 			toFig[lr[0]], toLet[fr[0]] = fr[0], lr[0]
 		}
 	}
-	toFig['D'], toLet['$'] = '$', 'D'
-	// The letters with no figure: F and G as the table above has them, J as the soft decoder prints it, and the marks that
-	// the soft decoder prints for D, F, G, H and J in the figures shift on the 486 kHz channel (softlock.FigureMark) are read
-	// back as those letters; the pound sign stays a reading of H.
-	for _, l := range "FGJ" {
-		if m, ok := softlock.FigureMark(l); ok {
-			toFig[l], toLet[m] = m, l
-		}
+	for _, l := range "DFGJ" { // (H keeps the pound sign of the table)
+		m, _ := textmark.Figure(l)
+		toFig[l] = m
 	}
-	toLet['#'] = 'H'
+	for _, l := range "DFGHJ" {
+		m, _ := textmark.Figure(l)
+		toLet[m] = l
+	}
 	out := []rune(s)
 	for i, r := range out {
 		if f, ok := toFig[r]; ok {
