@@ -23,17 +23,17 @@ func names(es []Entry) []string {
 
 func TestRowsAndSlots(t *testing.T) {
 	rows := Build(at("2026-11-29T12:34:56Z"), nil, nil, nil, nil)
-	if len(rows) != 17 {
-		t.Fatalf("%d rows, want 17 (eight before the current slot, it, and eight after)", len(rows))
+	if len(rows) != 145 {
+		t.Fatalf("%d rows, want 145 (twelve hours before the current slot, it, and twelve hours after)", len(rows))
 	}
 	if got := time.UnixMilli(rows[Span].T).UTC(); !got.Equal(at("2026-11-29T12:30:00Z")) {
 		t.Errorf("the current slot starts %v, want 12:30", got)
 	}
-	if got := time.UnixMilli(rows[0].T).UTC(); !got.Equal(at("2026-11-29T11:10:00Z")) {
-		t.Errorf("the first row starts %v, want 11:10", got)
+	if got := time.UnixMilli(rows[0].T).UTC(); !got.Equal(at("2026-11-29T00:30:00Z")) {
+		t.Errorf("the first row starts %v, want 00:30", got)
 	}
-	if got := time.UnixMilli(rows[16].T).UTC(); !got.Equal(at("2026-11-29T13:50:00Z")) {
-		t.Errorf("the last row starts %v, want 13:50", got)
+	if got := time.UnixMilli(rows[144].T).UTC(); !got.Equal(at("2026-11-30T00:30:00Z")) {
+		t.Errorf("the last row starts %v, want 00:30 the next day", got)
 	}
 }
 
@@ -44,7 +44,7 @@ func TestDecodedStationsPerSlot(t *testing.T) {
 		{At: at("2026-11-29T12:30:00Z"), StationID: 1, Rcv: 1, KHz: 518}, {At: at("2026-11-29T12:31:00Z"), StationID: 1, Rcv: 1, KHz: 518}, {At: at("2026-11-29T12:39:59.9Z"), StationID: 1, Rcv: 1, KHz: 518}, // this slot
 		{At: at("2026-11-29T12:32:00Z"), StationID: 2, Rcv: 1, KHz: 518}, {At: at("2026-11-29T12:33:00Z"), StationID: 0, Rcv: 1, KHz: 518},
 		{At: at("2026-11-29T12:40:00Z"), StationID: 1, Rcv: 1, KHz: 518}, // the next slot: not decoded yet, so not shown
-		{At: at("2026-11-29T10:00:00Z"), StationID: 1, Rcv: 1, KHz: 518}, // before the first row
+		{At: at("2026-11-28T23:00:00Z"), StationID: 1, Rcv: 1, KHz: 518}, // before the first row
 	}
 	rows := Build(at("2026-11-29T12:34:56Z"), seen, list, nil, nil)
 	cur := rows[Span].Got
@@ -170,5 +170,48 @@ func TestDecodedEntriesTellChannelAndFrequency(t *testing.T) {
 	due := []Station{{ID: 2, Name: "Den Helder", Freq: 490, Times: [6]string{"12:50"}, Priority: true}}
 	if d := Build(at("2026-11-29T12:34:56Z"), nil, due, nil, nil)[Span+2].Due; len(d) != 1 || d[0].F != 490 {
 		t.Errorf("due: %+v", d)
+	}
+}
+
+// The path model: ground wave near, darkness along the path far.
+func TestPathJudgement(t *testing.T) {
+	rxLat, rxLon := 36.85, -76.3 // Norfolk, Virginia
+	// Den Helder (about 6000 km): at 05:00 UTC the whole path across the Atlantic is dark, at 17:00 it is day there
+	night := Judge(at("2026-12-07T05:00:00Z"), rxLat, rxLon, 52.95, 4.78)
+	if night.Mark != "likely" || night.Dark != 100 || night.Km < 5500 || night.Km > 6500 {
+		t.Errorf("Den Helder at 05:00: %+v", night)
+	}
+	day := Judge(at("2026-12-07T15:00:00Z"), rxLat, rxLon, 52.95, 4.78)
+	if day.Mark != "unlikely" || day.Dark > 40 {
+		t.Errorf("Den Helder at 15:00: %+v", day)
+	}
+	// at sunrise in Europe the far end is light, most of the path still dark; an hour later the last hop is in daylight
+	dawn := Judge(at("2026-12-07T07:30:00Z"), rxLat, rxLon, 52.95, 4.78)
+	if dawn.Mark != "possible" || dawn.Dark == 100 {
+		t.Errorf("Den Helder at 07:30: %+v", dawn)
+	}
+	if later := Judge(at("2026-12-07T09:00:00Z"), rxLat, rxLon, 52.95, 4.78); later.Mark != "unlikely" || later.Dark < 50 {
+		t.Errorf("Den Helder at 09:00: %+v", later)
+	}
+	// Portsmouth, Virginia (about 30 km): ground wave, likely at noon
+	if p := Judge(at("2026-12-07T17:00:00Z"), rxLat, rxLon, 36.73, -76.02); p.Mark != "likely" || !p.Ground {
+		t.Errorf("a near station at noon: %+v", p)
+	}
+	// Boston (about 750 km): possible by day on the ground wave
+	if p := Judge(at("2026-12-07T17:00:00Z"), rxLat, rxLon, 41.71, -70.5); p.Mark != "possible" || !p.Ground {
+		t.Errorf("Boston at noon: %+v", p)
+	}
+}
+
+// A station that is due carries its path judgement when the receiver's position is known, and not without it.
+func TestDueCarriesThePath(t *testing.T) {
+	lat, lon := 36.85, -76.3
+	list := []Station{{ID: 1, Name: "Den Helder", Freq: 518, Times: [6]string{"05:00"}, Lat: 52.95, Lon: 4.78, Priority: true}}
+	d := Build(at("2026-12-07T03:00:00Z"), nil, list, &lat, &lon)[Span+12].Due
+	if len(d) != 1 || d[0].Path == nil || d[0].Path.Mark != "likely" {
+		t.Fatalf("due at 05:00: %+v", d)
+	}
+	if d := Build(at("2026-12-07T03:00:00Z"), nil, list, nil, nil)[Span+12].Due; len(d) != 1 || d[0].Path != nil {
+		t.Errorf("without a position: %+v", d)
 	}
 }

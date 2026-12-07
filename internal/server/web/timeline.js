@@ -7,7 +7,7 @@
 (() => {
   const NX = window.NX, $ = NX.$, el = NX.el, api = NX.api;
   const SHOWN = 9;          // rows on the screen
-  const HOME = 4;           // where the window rests at first: four slots back, now, four ahead
+  const BEFORE = 4;         // where the window rests at first: four slots back, now, four ahead
   const T = { data: null, h: 40, busy: false, snap: 0 };
   const view = () => $("tl-view");
 
@@ -31,7 +31,7 @@
       for (const c of LIST[k]) {
         const l = el("label"), x = el("input", { type: "checkbox", value: String(c) });
         x.checked = F[k].has(c);
-        l.append(x, String(c));
+        l.append(x, ...(k === "freq" ? [el("span", { class: "tl-fq " + fqClass(c), text: "\u25CF" })] : []), String(c));
         box.append(l);
       }
       const read = () => {
@@ -68,14 +68,41 @@
     return r.due.filter((e) => F.freq.has(e.f) && (!byCh || tuned.has(e.f)));
   }
 
+  // minutes from now: "+40 min", "−2 h 10"
+  const rel = (m) => { const a = Math.abs(m), sg = m > 0 ? "+" : "\u2212"; return a < 60 ? `${sg}${a} min` : `${sg}${Math.floor(a / 60)} h` + (a % 60 ? ` ${NX.pad(a % 60)}` : ""); };
   const hhmm = (ms) => { const d = new Date(ms); return NX.pad(d.getUTCHours()) + ":" + NX.pad(d.getUTCMinutes()); };
 
-  function entries(list, past) {
+  // The frequency of an entry: a station that is due has it; a decoded entry has it when all its parts were received on one
+  // frequency (an unidentified entry may hold several). Shown as a dot in the colour of the Frequency check box.
+  const freqOf = (e) => e.f || (e.src && e.src.length && e.src.every((x) => x.f === e.src[0].f) ? e.src[0].f : 0);
+  const fqClass = (f) => "fq-" + Math.floor(f);
+  // The path marks (internal/timeline/path.go): three bars, filled as the path is likely to be open.
+  const BARS = { likely: "\u25B0\u25B0\u25B0", possible: "\u25B0\u25B0\u25B1", unlikely: "\u25B0\u25B1\u25B1" };
+  const SAY = { likely: "likely", possible: "possible", unlikely: "unlikely" };
+  const deg = (n) => (n < 0 ? "\u2212" + -n : String(n)) + "\u00B0";
+  function pathTip(e, t) {
+    const p = e.path;
+    const why = p.ground ? (p.km <= 400 ? "within ground-wave range" : "near enough for the ground wave by day")
+      : p.dark === 100 ? "the path is dark all the way" : `${p.dark} % of the path is dark`;
+    return `${e.name}${e.f ? ` on ${e.f} kHz` : ""}: ${SAY[p.mark]} (${why})\n` +
+      `${p.km} km. The sun at ${hhmm(t + 5 * 60000)} UTC: ${deg(p.sun_rx)} here, ${deg(p.sun_mid)} half way, ${deg(p.sun_tx)} at the station.\n` +
+      "A rough guide from where it is dark along the path (the D layer absorbs medium-wave skywave by day); storms, static and the station's power are not in it.";
+  }
+  function entries(list, past, t) {
     const out = [];
     list.forEach((e, i) => {
       if (i) out.push(", ");
+      const f = freqOf(e);
+      const parts = [];
+      if (f) parts.push(el("span", { class: "tl-fq " + fqClass(f), text: "\u25CF", title: f + " kHz" }));
       const brg = !past && e.brg != null ? ` (${e.brg}°)` : "";
-      out.push(el("span", { class: past ? "tl-got" : "tl-due", text: e.name + (past ? ` (x${e.n})` : brg) }));
+      parts.push(e.name + (past ? ` (x${e.n})` : brg));
+      const span = el("span", { class: past ? "tl-got" : "tl-due" }, ...parts);
+      if (!past && e.path) {
+        span.append(el("span", { class: "tl-pm pm-" + e.path.mark, text: BARS[e.path.mark] || "" }));
+        span.title = pathTip(e, t);
+      } else if (f) span.title = `${e.name}: ${f} kHz`;
+      out.push(span);
     });
     return out;
   }
@@ -86,11 +113,11 @@
     row.style.height = T.h + "px";
     const label = el("div", { class: "tl-t", title: new Date(r.t).toUTCString() }, el("b", { text: hhmm(r.t) }),
       el("span", { class: "tl-l", text: r.letter || "", title: r.letter ? `Slot ${r.letter}: the stations with the ID letter ${r.letter} start in it (every four hours)` : "" }),
-      el("small", { text: i === span ? "now" : (i - span > 0 ? "+" : "−") + Math.abs(i - span) * 10 + " min" }));
+      el("small", { text: i === span ? "now" : rel((i - span) * 10) }));
     const body = el("div", { class: "tl-body" });
     // the decoded stations and the stations due are paragraphs of their own, so that the current row (which has both) reads well;
     // each station stays in one piece, the line breaks come between them
-    const para = (cls, head, list, past) => body.append(el("div", { class: "tl-p " + cls }, ...(head ? [el("span", { class: "tl-sep", text: head })] : []), ...entries(list, past)));
+    const para = (cls, head, list, past) => body.append(el("div", { class: "tl-p " + cls }, ...(head ? [el("span", { class: "tl-sep", text: head })] : []), ...entries(list, past, r.t)));
     const got = i <= span ? gotOf(r) : [], due = i >= span ? dueOf(r) : [];
     if (got.length) para("got", "", got, true);
     if (due.length) para("due", i === span ? "due: " : "", due, false);
@@ -130,11 +157,15 @@
     marks();
   }
 
-  const max = () => (T.data ? T.data.span : 8) * T.h;
+  // the rows run from twelve hours back to twelve hours ahead; the window of nine moves over them
+  const lastTop = () => (T.data ? Math.max(0, T.data.rows.length - SHOWN) : 0);
+  const home = () => (T.data ? Math.max(0, T.data.span - BEFORE) : 0);
+  const max = () => lastTop() * T.h;
+  const atRow = () => Math.round(view().scrollTop / T.h);
   function goTo(row, smooth) {
-    const v = view(), span = T.data ? T.data.span : 8;
-    const to = Math.max(0, Math.min(span, row)) * T.h;
-    v.scrollTo({ top: to, behavior: smooth ? "smooth" : "instant" });
+    const to = Math.max(0, Math.min(lastTop(), row)) * T.h;
+    const far = Math.abs(to - view().scrollTop) > 2 * SHOWN * T.h; // (a long way, to an end or back to now: at once)
+    view().scrollTo({ top: to, behavior: smooth && !far ? "smooth" : "instant" });
   }
   const settle = () => goTo(Math.round(view().scrollTop / T.h), true);
 
@@ -146,7 +177,7 @@
       T.data = await api("GET", "/api/timeline");
       fit();
       render();
-      if (first) goTo(HOME, false);
+      if (first) goTo(home(), false);
     } catch (e) {
       $("tl-note").textContent = "Could not load the timeline: " + (e && e.message ? e.message : e);
     } finally { T.busy = false; }
@@ -185,17 +216,19 @@
       if (e.key === "ArrowUp" || e.key === "PageUp") goTo(row - (e.key === "PageUp" ? 4 : 1), true);
       else if (e.key === "ArrowDown" || e.key === "PageDown") goTo(row + (e.key === "PageDown" ? 4 : 1), true);
       else if (e.key === "Home") goTo(0, true);
-      else if (e.key === "End") goTo(99, true);
+      else if (e.key === "End") goTo(lastTop(), true);
       else return;
       e.preventDefault();
     });
   })();
 
   initFilters();
-  $("tl-now").onclick = () => goTo(HOME, true);
-  $("tl-past").onclick = () => goTo(0, true);
-  $("tl-next").onclick = () => goTo(99, true);
-  window.addEventListener("resize", () => { if (!$("tab-timeline").hidden) fit(); });
+  $("tl-now").onclick = () => goTo(home(), true);
+  $("tl-past").onclick = () => goTo(atRow() - SHOWN, true);
+  $("tl-next").onclick = () => goTo(atRow() + SHOWN, true);
+  // the rows follow the height of the view, whatever changes it (the window, a tile, the filters wrapping onto more lines)
+  if (window.ResizeObserver) new ResizeObserver(() => { if (!$("tab-timeline").hidden) fit(); }).observe(view());
+  else window.addEventListener("resize", () => { if (!$("tab-timeline").hidden) fit(); });
   NX.listen("stations", () => { if (!$("tab-timeline").hidden) load(); }); // (a station put on or taken off the priority list)
   NX.tabs.timeline = () => { load(); requestAnimationFrame(fit); };
   setInterval(() => { if (!$("tab-timeline").hidden) load(); }, 15000);

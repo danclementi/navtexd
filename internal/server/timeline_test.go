@@ -40,7 +40,8 @@ func TestTimelineAndPriorityList(t *testing.T) {
 		t.Fatalf("timeline: %d %v", code, j)
 	}
 	rows := j["rows"].([]any)
-	if len(rows) != 17 || j["span"].(float64) != 8 || j["slot_ms"].(float64) != 600000 {
+	span := int(j["span"].(float64))
+	if len(rows) != 2*span+1 || span != 72 || j["slot_ms"].(float64) != 600000 {
 		t.Fatalf("rows %d span %v slot %v", len(rows), j["span"], j["slot_ms"])
 	}
 	total := func(r any) (n int) {
@@ -49,7 +50,7 @@ func TestTimelineAndPriorityList(t *testing.T) {
 		}
 		return
 	}
-	if n := total(rows[8]) + total(rows[7]); n != 2 { // (the minute before 'now' may fall into the slot before)
+	if n := total(rows[span]) + total(rows[span-1]); n != 2 { // (the minute before 'now' may fall into the slot before)
 		t.Errorf("messages in the slots around now: %d, want 2", n)
 	}
 	for _, r := range rows {
@@ -74,7 +75,7 @@ func TestTimelineAndPriorityList(t *testing.T) {
 	}
 
 	// now the station is due in its slot: with a bearing for the administrator, without one for the viewer
-	var wantRow = 8 + int(due.Truncate(10*time.Minute).Sub(now.Truncate(10*time.Minute))/(10*time.Minute))
+	var wantRow = span + int(due.Truncate(10*time.Minute).Sub(now.Truncate(10*time.Minute))/(10*time.Minute))
 	for _, c := range []struct {
 		ts   *httptest.Server
 		brg  bool
@@ -126,7 +127,7 @@ func TestTimelineTellsChannels(t *testing.T) {
 	if first["ch"].(float64) != 1 || first["on"] != true || first["khz"].(float64) != cfg.Channel.FrequencyHz/1000 {
 		t.Errorf("channel 1: %v (config %v Hz)", first, cfg.Channel.FrequencyHz)
 	}
-	if r := j["rows"].([]any)[8].(map[string]any); len(r["letter"].(string)) != 1 {
+	if r := j["rows"].([]any)[72].(map[string]any); len(r["letter"].(string)) != 1 {
 		t.Errorf("row letter: %v", r["letter"])
 	}
 }

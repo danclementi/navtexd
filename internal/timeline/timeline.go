@@ -14,8 +14,8 @@ import (
 // SlotLen is the length of a row: the NAVTEX transmission slot (each station has six a day, 10 minutes long).
 const SlotLen = 10 * time.Minute
 
-// Span is how many rows before and after the current slot are built (the tab shows nine of them: the current one and eight more).
-const Span = 8
+// Span is how many rows before and after the current slot are built: twelve hours each way (the tab shows nine at a time).
+const Span = 72
 
 // Station is what the rows need of a station of the table.
 type Station struct {
@@ -53,6 +53,7 @@ type Entry struct {
 	Src  []Src   `json:"src,omitempty"`
 	Brg  *int    `json:"brg,omitempty"`
 	F    float64 `json:"f,omitempty"`
+	Path *Path   `json:"path,omitempty"` // a station that is due: how open its path is likely to be (needs the receiver's position)
 }
 
 // Row is one time slot. Got holds the stations decoded in it (rows up to and including the current slot), Due the stations of
@@ -139,7 +140,8 @@ func Build(now time.Time, seen []Seen, list []Station, opLat, opLon *float64) []
 			continue
 		}
 		var brg *int
-		if opLat != nil && opLon != nil && (*opLat != 0 || *opLon != 0) {
+		pos := opLat != nil && opLon != nil && (*opLat != 0 || *opLon != 0)
+		if pos {
 			b := int(math.Round(geo.BearingDeg(*opLat, *opLon, s.Lat, s.Lon))) % 360
 			brg = &b
 		}
@@ -153,7 +155,12 @@ func Build(now time.Time, seen []Seen, list []Station, opLat, opLon *float64) []
 				t := day.Add(time.Duration(d)*24*time.Hour + time.Duration(m)*time.Minute)
 				if i := row(t); i >= Span && !added[i] {
 					added[i] = true
-					rows[i].Due = append(rows[i].Due, Entry{ID: s.ID, Name: s.Name, Brg: brg, F: s.Freq})
+					e := Entry{ID: s.ID, Name: s.Name, Brg: brg, F: s.Freq}
+					if pos { // judged at the middle of the slot (a broadcast lasts up to ten minutes)
+						pa := Judge(time.UnixMilli(rows[i].T).Add(SlotLen/2), *opLat, *opLon, s.Lat, s.Lon)
+						e.Path = &pa
+					}
+					rows[i].Due = append(rows[i].Due, e)
 				}
 			}
 		}

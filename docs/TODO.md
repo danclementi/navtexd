@@ -36,7 +36,7 @@ The letters D, F, G, H and J keep a mark (`$ ! & # ;`) in the figures shift on e
 - **424 kHz:** nothing to do for the marks (no shifts); the squares after Accept on Japanese text are not explained yet.
 
 ## Next (Timeline tab, SERVER_DESIGN section 58)
-First version done (rows of 10 minutes, the Pri column of the Stations tab). To see how it feels, then maybe: local time next to UTC, a click on a row to open its messages in the Log, more in an upcoming row (day or night at the station, the slot's frequency), a longer or shorter row, the priority list per channel.
+Done: rows of 10 minutes over twelve hours each way, the Pri column, channel and frequency filters, slot letters, frequency colours, path marks from darkness (section 60). Next to think about: how much time the window shows and where (zoom, collapsing the hours when the receiver is in daylight); maybe the NOAA planetary K index for storms on high-latitude paths. Also possible: local time next to UTC, a click on a row to open its messages in the Log, the priority list per channel.
 
 ## UI ideas (not started; build only when asked)
 

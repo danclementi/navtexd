@@ -20,3 +20,23 @@ func TestDistanceBearing(t *testing.T) {
 		t.Errorf("north bearing %v", b)
 	}
 }
+
+func TestIntermediate(t *testing.T) {
+	// the ends, and the midpoint lies at half the distance from both ends
+	la, lo := 36.85, -76.3 // Norfolk, Virginia
+	lb, lob := 52.95, 4.78 // Den Helder
+	if a, b := Intermediate(la, lo, lb, lob, 0); math.Abs(a-la) > 1e-6 || math.Abs(b-lo) > 1e-6 {
+		t.Errorf("start %v %v", a, b)
+	}
+	if a, b := Intermediate(la, lo, lb, lob, 1); math.Abs(a-lb) > 1e-6 || math.Abs(b-lob) > 1e-6 {
+		t.Errorf("end %v %v", a, b)
+	}
+	ma, mo := Intermediate(la, lo, lb, lob, 0.5)
+	d1, d2, all := DistanceKm(la, lo, ma, mo), DistanceKm(ma, mo, lb, lob), DistanceKm(la, lo, lb, lob)
+	if math.Abs(d1-d2) > 1 || math.Abs(d1+d2-all) > 1 {
+		t.Errorf("midpoint %v %v: %v + %v of %v km", ma, mo, d1, d2, all)
+	}
+	if ma < 50 { // the great circle to Europe bends north of both ends
+		t.Errorf("midpoint latitude %v, want north of 50", ma)
+	}
+}
