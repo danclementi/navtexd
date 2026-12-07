@@ -62,11 +62,8 @@
     }
     return out.sort((a, b) => b.n - a.n || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   }
-  function dueOf(r) {
-    const tuned = new Set(((T.data && T.data.channels) || []).filter((c) => c.on && F.rcv.has(c.ch)).map((c) => c.khz));
-    const byCh = F.rcv.size < RCVS.length;
-    return r.due.filter((e) => F.freq.has(e.f) && (!byCh || tuned.has(e.f)));
-  }
+  // (only the frequency: the channel filter is about what was received, and a station that is due has not been yet)
+  const dueOf = (r) => r.due.filter((e) => F.freq.has(e.f));
 
   // minutes from now: "+40 min", "−2 h 10"
   const rel = (m) => { const a = Math.abs(m), sg = m > 0 ? "+" : "\u2212"; return a < 60 ? `${sg}${a} min` : `${sg}${Math.floor(a / 60)} h` + (a % 60 ? ` ${NX.pad(a % 60)}` : ""); };

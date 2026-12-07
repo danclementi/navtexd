@@ -817,7 +817,7 @@ table.grid th.filtered .lbl { font-style: italic; }
 /* frequency colours of the Timeline (the dots of the Frequency check boxes and of the stations) */
 :root { --fq-518: #2456c5; --fq-490: #1f9d55; --fq-486: #d64545; --fq-424: #8e44ad; --fq-4209: #d9822b; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --fq-518: #6ea0ff; --fq-490: #4fd08a; --fq-486: #ff7a7a; --fq-424: #c08cf0; --fq-4209: #f0a050; } }
-#tab-timeline .tl-fq { margin-right: 3px; font-size: 0.9em; }
+#tab-timeline .tl-fq { margin-right: 3px; font-size: 1.35em; line-height: 1; vertical-align: -0.1em; }
 #tab-timeline .fq-518 { color: var(--fq-518); } #tab-timeline .fq-490 { color: var(--fq-490); } #tab-timeline .fq-486 { color: var(--fq-486); }
 #tab-timeline .fq-424 { color: var(--fq-424); } #tab-timeline .fq-4209 { color: var(--fq-4209); }
 #tab-timeline .tl-pm { margin-left: 4px; font-size: 0.85em; letter-spacing: -1px; font-weight: 400; }
