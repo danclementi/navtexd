@@ -1070,6 +1070,21 @@
    "text_hash": "635f05e24794",
    "text_runes": 762
   },
+  "clip_20261207T204933Z_ch2_518000Hz": {
+   "seconds": 1020,
+   "chars": 2230,
+   "unreadable": 10,
+   "messages": 7,
+   "message_ids": "FA94 FA96 GA85 GA72 GA75 GA76 GA74",
+   "locked_symbols": 101986,
+   "carrier_found_s": 8.2,
+   "first_lock_s": 8.2,
+   "locks": 9,
+   "unlocks": 7,
+   "blanked_pct": 0.44,
+   "text_hash": "3b37a01af4d2",
+   "text_runes": 2806
+  },
   "interference_test": {
    "seconds": 855.3,
    "chars": 1209,

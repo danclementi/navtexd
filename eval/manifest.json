@@ -634,6 +634,19 @@
         "weak"
       ],
       "note": "486 kHz, 10 min: EA11, a message with a damaged header (EA0-~Q at 21:00) and EA92"
+    },
+    {
+      "name": "clip_20261207T204933Z_ch2_518000Hz",
+      "clip": "clip_20261207T204933Z_ch2_518000Hz.wav",
+      "channel_khz": 518,
+      "centre_hz": 518000,
+      "tags": [
+        "518",
+        "reference",
+        "asia",
+        "websdr"
+      ],
+      "note": "518 kHz through a webSDR in Thailand, 17 min: Bangkok Radio (Phetchaburi) FA94 and FA96, clean, then six GA messages (21:00-21:06). The MMSI and dash lines of the Thai messages carry no BELL or other control between their characters (checked code by code)"
     }
   ]
 }
