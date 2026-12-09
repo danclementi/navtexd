@@ -36,13 +36,18 @@ decoder; all records carry the channel frequency. The first milestone runs one c
   `viewer` for everything else. Forwarding headers are ignored.
 - Viewers can watch: live text, status, meters, spectrum, messages, schedule, statistics. They cannot change anything, and
   they never receive the operator's coordinates (distance and bearing are shown, position is not).
-- State-changing requests also require a matching `Origin`/`Host` (defends against a web page attacking a LAN server) and,
-  optionally, a token (`server.token`) for setups behind a proxy where every client looks local.
+- State-changing requests also require a matching `Origin`/`Host` (defends against a web page attacking a LAN server). The access
+  token (`server.token`) is not asked of clients on the local network (since December 2026; before, a token set for remote
+  administration was also required locally, and a browser that saved one locked itself out). A proxy that forwards without
+  any forwarding header makes every client look local: such a setup needs the tunnel listener (`server.tunnel_listen`) or
+  `server.public_hosts`.
 - Viewers from outside the local network can be given full access with the access token: `server.remote_admin` (off by default;
   needs a token of at least 16 characters, which Options can generate). A viewer then sees a "Log in" link; the login sets a
   30-day cookie (`HttpOnly`, `SameSite=Strict`, `Secure` when the page came in over https, seen from `X-Forwarded-Proto` or
   `Cf-Visitor`), or the token may be sent in an `X-Navtex-Token` header. Such a session ("admin (remote)", with a Log out link)
-  may not change `server.*` settings, folders, file names or radio addresses, and never sees the token. Wrong tokens, from the
+  has full access, the same as the local network (since December 2026; before, it could not change `server.*` settings,
+  folders, file names or radio addresses). It is still not sent the token's value; when it changes the token, the response
+  gives that browser the new token as its cookie, so it keeps its access. Wrong tokens, from the
   login box, a header or a cookie, are counted (`loginlimit.go`): 5 per client in 10 minutes lock that client out for 15 minutes,
   40 in total lock every remote client out; the same wrong token twice in a row counts once, so a stale cookie after a token
   change cannot lock its owner out. Clients on the local network are never limited.

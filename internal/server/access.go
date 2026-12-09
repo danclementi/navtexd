@@ -27,10 +27,9 @@ func (r Role) String() string { return [...]string{"viewer", "admin"}[r] }
 
 // Identity is the result of classifying a request.
 type Identity struct {
-	Role      Role
-	NeedToken bool   // would be admin but has not presented the access token
-	Why       string // for the log / tests: why the role was chosen
-	Remote    bool   // an administrator who is not on the local network: got in with the access token (server.remote_admin)
+	Role   Role
+	Why    string // for the log / tests: why the role was chosen
+	Remote bool   // an administrator who is not on the local network: got in with the access token (server.remote_admin)
 }
 
 // proxyHeaders mark a request that passed through a proxy or tunnel. Such a request looks local (it comes from the
@@ -63,12 +62,12 @@ func splitList(s string) []string {
 
 // Classify decides the role of a request. tunnel is true for requests arriving on the dedicated tunnel listener.
 //
-// A client that is not on the local network is a viewer, unless server.remote_admin is on and the request carries the access
+// A client on the local network is an administrator; the access token is not asked of it. A client that is not is a viewer, unless server.remote_admin is on and the request carries the access
 // token: then it is an administrator ("remote"). Wrong tokens from such clients are counted and, after a few, refused for a
 // while, whichever way they arrive (the login box, a header, a cookie), so that the token cannot be guessed.
 func (a *Access) Classify(r *http.Request, tunnel bool) Identity {
 	id := a.classify(r, tunnel)
-	if id.Role != Viewer || id.NeedToken {
+	if id.Role != Viewer {
 		return id
 	}
 	set := a.Settings()
@@ -86,7 +85,7 @@ func (a *Access) Classify(r *http.Request, tunnel bool) Identity {
 		}
 	}
 	if subtle.ConstantTimeCompare([]byte(got), []byte(set.Token)) == 1 {
-		return Identity{Admin, false, "remote administrator (access token)", true}
+		return Identity{Admin, "remote administrator (access token)", true}
 	}
 	if a.Limiter != nil {
 		a.Limiter.failedToken(key, got)
@@ -97,34 +96,31 @@ func (a *Access) Classify(r *http.Request, tunnel bool) Identity {
 func (a *Access) classify(r *http.Request, tunnel bool) Identity {
 	set := a.Settings()
 	if tunnel {
-		return Identity{Viewer, false, "tunnel listener", false}
+		return Identity{Viewer, "tunnel listener", false}
 	}
 	for _, h := range proxyHeaders {
 		if r.Header.Get(h) != "" {
-			return Identity{Viewer, false, "proxy header " + h, false}
+			return Identity{Viewer, "proxy header " + h, false}
 		}
 	}
 	host := strings.ToLower(hostOnly(r.Host))
 	for _, p := range splitList(set.PublicHosts) {
 		if strings.EqualFold(p, host) {
-			return Identity{Viewer, false, "public host name", false}
+			return Identity{Viewer, "public host name", false}
 		}
 	}
 	ap, err := netip.ParseAddrPort(r.RemoteAddr)
 	if err != nil {
-		return Identity{Viewer, false, "unparsable peer address", false}
+		return Identity{Viewer, "unparsable peer address", false}
 	}
 	ip := ap.Addr().Unmap()
 	if !a.trustedNet(ip, set) {
-		return Identity{Viewer, false, "remote address", false}
+		return Identity{Viewer, "remote address", false}
 	}
 	if !a.knownHost(host, set) {
-		return Identity{Viewer, false, "unknown host name (possible DNS rebinding)", false}
+		return Identity{Viewer, "unknown host name (possible DNS rebinding)", false}
 	}
-	if set.Token != "" && !tokenOK(r, set.Token) {
-		return Identity{Viewer, true, "token needed", false}
-	}
-	return Identity{Admin, false, "local network", false}
+	return Identity{Admin, "local network", false}
 }
 
 func (a *Access) trustedNet(ip netip.Addr, set config.Server) bool {

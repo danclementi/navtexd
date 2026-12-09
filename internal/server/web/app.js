@@ -30,7 +30,7 @@
     const r = await fetch(path, opt);
     let j = null;
     try { j = await r.json(); } catch (e) { /* no body */ }
-    if (!r.ok) { const err = new Error((j && j.error) || r.statusText); err.needToken = !!(j && j.need_token); throw err; }
+    if (!r.ok) throw new Error((j && j.error) || r.statusText);
     return j;
   }
   NX.api = api;
@@ -185,7 +185,7 @@
     $("sun").textContent = s ? `Sunrise: ${s.rise} / Sunset: ${s.set}` : "Sunrise: --:-- / Sunset: --:--";
   }
 
-  function showRole(role, needToken, h) {
+  function showRole(role, h) {
     state.role = role;
     if (h && h.title) document.title = h.title;
     const admin = role === "admin";
@@ -197,7 +197,7 @@
     const canLogin = !!(h && h.can_login);
     $("b-showlogin").hidden = !canLogin;
     $("b-logout").hidden = !(h && h.remote);
-    $("login").hidden = !(needToken || (canLogin && state.loginOpen));
+    $("login").hidden = !(canLogin && state.loginOpen);
     if (NX.shown("options")) loadOptions(true);
     if (NX.shown("syslog")) loadLog();
     renderLines();
@@ -567,7 +567,7 @@
       state.loc = !!h.loc;
       document.body.classList.toggle("noloc", !state.loc);
       document.querySelector("#tabs button[data-tab=ephemeris]").hidden = !state.loc;
-      showRole(h.role, h.need_token, h);
+      showRole(h.role, h);
       showSun(h.sun);
       const hc = h.chans || [{ controls: h.controls, run: h.run, meters: h.meters, text: h.text, lines: h.lines }];
       hc.forEach((c, i) => {
@@ -870,7 +870,7 @@
           }
           if (f.path === "server.token") { // a long random token for remote administration (server.remote_admin)
             const gb = document.createElement("button"); gb.type = "button"; gb.textContent = "Generate"; gb.className = "reset";
-            gb.title = "Fill the box with a random token of 24 characters. Save it, then enter it once in each browser that should get full access from outside the local network.";
+            gb.title = "Fill the box with a random token of 24 characters. Save it, then log in with it once in each browser that should get full access from outside the local network (remote_admin on). Browsers on the local network do not need it.";
             gb.onclick = () => {
               const abc = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789", a = new Uint32Array(24); crypto.getRandomValues(a);
               inp.value = Array.from(a, (v) => abc[v % abc.length]).join(""); inp.dispatchEvent(new Event("input"));

@@ -44,15 +44,14 @@ func TestClassify(t *testing.T) {
 			t.Errorf("%s: role %v (%s), want %v", c.name, got.Role, got.Why, c.want)
 		}
 	}
-	set.Token = "s3cret"
-	if id := a.Classify(req("127.0.0.1:5000", "localhost", nil), false); id.Role != Viewer || !id.NeedToken {
-		t.Errorf("token missing: %+v", id)
+	// with a token set, the local network still needs none (it is only the login of a browser outside it)
+	set.Token = "s3cret-long-enough-token"
+	set.RemoteAdmin = true
+	if id := a.Classify(req("127.0.0.1:5000", "localhost", nil), false); id.Role != Admin || id.Remote {
+		t.Errorf("local, no token: %+v", id)
 	}
-	if id := a.Classify(req("127.0.0.1:5000", "localhost", map[string]string{"X-Navtex-Token": "s3cret"}), false); id.Role != Admin {
-		t.Errorf("token given: %+v", id)
-	}
-	if id := a.Classify(req("127.0.0.1:5000", "localhost", map[string]string{"X-Navtex-Token": "nope"}), false); id.Role != Viewer {
-		t.Errorf("wrong token: %+v", id)
+	if id := a.Classify(req("192.168.1.9:5000", "shack", map[string]string{"X-Navtex-Token": "nope"}), false); id.Role != Admin {
+		t.Errorf("local, a wrong token: %+v", id)
 	}
 }
 

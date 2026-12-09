@@ -230,24 +230,23 @@ type chanHello struct {
 }
 
 type hello struct {
-	Role      string      `json:"role"`
-	NeedToken bool        `json:"need_token"`
-	CanLogin  bool        `json:"can_login"` // a viewer who is not on the local network may log in with the access token (server.remote_admin)
-	Remote    bool        `json:"remote"`    // an administrator who got in with the access token, not from the local network
-	Version   string      `json:"version"`
-	Title     string      `json:"title"` // text for the browser tab (server.tab_title)
-	Now       int64       `json:"now"`
-	Run       app.State   `json:"run"`      // the first channel (see Chans)
-	Controls  controlsMsg `json:"controls"` // "
-	Meters    *meterMsg   `json:"meters,omitempty"`
-	Sun       *sunMsg     `json:"sun,omitempty"`
-	Text      []textChunk `json:"text"`
-	Lines     []lineMsg   `json:"lines"`
-	Chans     []chanHello `json:"chans"` // every decoding channel, the first one included
-	Clients   int         `json:"clients"`
-	Net       *netMsg     `json:"net,omitempty"`
-	Records   int         `json:"records"`
-	Loc       bool        `json:"loc"` // this client may see location-based information (distances, bearings, sun times, ephemeris)
+	Role     string      `json:"role"`
+	CanLogin bool        `json:"can_login"` // a viewer who is not on the local network may log in with the access token (server.remote_admin)
+	Remote   bool        `json:"remote"`    // an administrator who got in with the access token, not from the local network
+	Version  string      `json:"version"`
+	Title    string      `json:"title"` // text for the browser tab (server.tab_title)
+	Now      int64       `json:"now"`
+	Run      app.State   `json:"run"`      // the first channel (see Chans)
+	Controls controlsMsg `json:"controls"` // "
+	Meters   *meterMsg   `json:"meters,omitempty"`
+	Sun      *sunMsg     `json:"sun,omitempty"`
+	Text     []textChunk `json:"text"`
+	Lines    []lineMsg   `json:"lines"`
+	Chans    []chanHello `json:"chans"` // every decoding channel, the first one included
+	Clients  int         `json:"clients"`
+	Net      *netMsg     `json:"net,omitempty"`
+	Records  int         `json:"records"`
+	Loc      bool        `json:"loc"` // this client may see location-based information (distances, bearings, sun times, ephemeris)
 }
 
 func (s *Server) hello(id Identity) hello {
@@ -262,8 +261,8 @@ func (s *Server) hello(id Identity) hello {
 		chans[i] = chanHello{Controls: s.controls(i, id.Role == Admin), Run: s.run.State(i), Meters: last[i], Text: s.hub.Recent(i), Lines: s.hub.Lines(i)}
 	}
 	set := s.run.Config().Server
-	canLogin := id.Role == Viewer && !id.NeedToken && set.RemoteAdmin && set.Token != ""
-	return hello{Role: id.Role.String(), NeedToken: id.NeedToken, CanLogin: canLogin, Remote: id.Remote, Version: Version, Title: tabTitle(set.TabTitle), Now: time.Now().UnixMilli(), Run: chans[0].Run,
+	canLogin := id.Role == Viewer && set.RemoteAdmin && set.Token != ""
+	return hello{Role: id.Role.String(), CanLogin: canLogin, Remote: id.Remote, Version: Version, Title: tabTitle(set.TabTitle), Now: time.Now().UnixMilli(), Run: chans[0].Run,
 		Controls: chans[0].Controls, Meters: last[0], Sun: sun, Text: chans[0].Text, Lines: chans[0].Lines, Chans: chans,
 		Clients: s.hub.Clients(), Net: s.netLast.Load(), Records: s.st.Count(), Loc: s.withDist(id)}
 }
@@ -541,21 +540,17 @@ func (s *Server) viewer(tunnel bool, h handler) http.HandlerFunc {
 	}
 }
 
-// isRemote tells a client that is not on the local network (a viewer, usually from the internet) from one that is, whether or
-// not that one has given the access token yet. The limits for viewers apply only to the first.
+// isRemote tells a client that is not on the local network (a viewer, usually from the internet) from one that is. The limits
+// for viewers apply only to the first; an administrator who logged in with the access token is not limited either.
 func isRemote(id Identity, tunnel bool) bool {
-	return tunnel || !(id.Role == Admin || id.NeedToken)
+	return tunnel || id.Role != Admin
 }
 
 func (s *Server) admin(tunnel bool, h handler) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id := s.acc.Classify(r, tunnel)
 		if id.Role != Admin {
-			msg := "settings can only be changed from the local network"
-			if id.NeedToken {
-				msg = "access token needed"
-			}
-			writeJSON(w, http.StatusForbidden, map[string]any{"error": msg, "need_token": id.NeedToken})
+			writeJSON(w, http.StatusForbidden, map[string]any{"error": "settings can only be changed from the local network, or after logging in with the access token (server.remote_admin)"})
 			return
 		}
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
@@ -648,14 +643,6 @@ func (s *Server) events(tunnel bool) http.HandlerFunc {
 	}
 }
 
-// localOnlySetting tells the settings that an administrator who logged in from outside the local network may not change: those of
-// the server itself (who may connect, the token) and those that name a folder, a file or a radio's address (the server would be made to connect to it).
-func localOnlySetting(path string) bool {
-	return strings.HasPrefix(path, "server.") || localPathSetting.MatchString(path)
-}
-
-var localPathSetting = regexp.MustCompile(`(^|\.)(dir|path|address|extra_words_file)$`)
-
 // ---- settings and controls (administrators) ----
 
 type fieldMsg struct {
@@ -705,14 +692,6 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request, id Identity
 		fail(w, 400, errors.New("no changes"))
 		return
 	}
-	if id.Remote {
-		for path := range body.Changes {
-			if localOnlySetting(path) {
-				fail(w, 403, errors.New(path+" can only be changed from the local network"))
-				return
-			}
-		}
-	}
 	before := s.run.Config()
 	oldServer := before.Server
 	oldPublic := before.Operator.Public
@@ -750,6 +729,12 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request, id Identity
 		s.hub.Publish("location", map[string]bool{"public": pub}, false, false) // viewers reconnect and are told afresh
 	}
 	s.publishControls()
+	// An administrator who logged in with the token and has just changed it keeps access: this browser gets the new token
+	// (the same cookie as the login). On the local network no token is needed, so there is nothing to give.
+	if tok := s.run.Config().Server.Token; id.Remote && tok != oldServer.Token && tok != "" {
+		http.SetCookie(w, &http.Cookie{Name: "navtex_token", Value: tok, Path: "/", HttpOnly: true, SameSite: http.SameSiteStrictMode,
+			Secure: isHTTPS(r), MaxAge: 30 * 24 * 3600})
+	}
 	writeJSON(w, 200, map[string]any{"ok": true, "restarted": restart, "server_restart": s.run.Config().Server != oldServer})
 }
 
@@ -1125,7 +1110,7 @@ func (s *Server) login(tunnel bool) http.HandlerFunc {
 		// Clients on the local network are not limited (a mistyped token costs nothing there); everybody else is, and may log
 		// in only when remote administration is switched on.
 		id := s.acc.Classify(r, tunnel)
-		local := !tunnel && (id.Role == Admin || id.NeedToken) && !id.Remote
+		local := !tunnel && id.Role == Admin && !id.Remote
 		key := loginKey(r)
 		set := s.run.Config().Server
 		if !local {

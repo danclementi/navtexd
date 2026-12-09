@@ -83,16 +83,41 @@ func TestRemoteAdminLoginAndLimits(t *testing.T) {
 			t.Fatal("the token itself was sent to a remote administrator")
 		}
 	}
-	// ordinary settings may be changed, the server's own may not
-	if code, b := do(t, tunnel, "PUT", "/api/settings", map[string]any{"changes": map[string]any{"operator.comment": "remote"}}, cookie); code != 200 {
-		t.Fatalf("an ordinary setting: %d %v", code, b)
-	}
-	for _, p := range []string{"server.listen", "server.token", "server.remote_admin", "server.admin_networks", "clips.dir", "decoder.extra_words_file", "extra.0.input.file.path", "input.sdrconnect.address"} {
-		code, b := do(t, tunnel, "PUT", "/api/settings", map[string]any{"changes": map[string]any{p: "x"}}, cookie)
-		if code != 403 {
-			t.Errorf("%s: %d %v (want 403: local network only)", p, code, b)
+	// every setting may be changed, the server's own, folders, files and radio addresses too (the same as on the local network)
+	changes := map[string]any{"operator.comment": "remote", "server.admin_networks": "100.64.0.0/10", "autocorrect.extra_words_file": "words2.txt", "clips.dir": "clips2", "input.sdrconnect.address": "127.0.0.1:5454"}
+	for p, v := range changes {
+		if code, b := do(t, tunnel, "PUT", "/api/settings", map[string]any{"changes": map[string]any{p: v}}, cookie); code != 200 {
+			t.Errorf("%s: %d %v (a remote administrator has full access)", p, code, b)
 		}
 	}
+	// changing the token: this browser is given the new one and keeps its access; the old token no longer works
+	newTok := "zyxwvutsrqponmlkjihg"
+	b2, _ := json.Marshal(map[string]any{"changes": map[string]any{"server.token": newTok}})
+	req, _ = http.NewRequest("PUT", tunnel.URL+"/api/settings", bytes.NewReader(b2))
+	req.Header.Set("X-Navtex", "1")
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Cookie", "navtex_token="+ck.Value)
+	resp, err = http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	var nk *http.Cookie
+	for _, c := range resp.Cookies() {
+		if c.Name == "navtex_token" {
+			nk = c
+		}
+	}
+	if resp.StatusCode != 200 || nk == nil || nk.Value != newTok {
+		t.Fatalf("changing the token: %d, cookie %+v (want the new token)", resp.StatusCode, nk)
+	}
+	if _, b := do(t, tunnel, "GET", "/api/state", nil, map[string]string{"Cookie": "navtex_token=" + newTok}); b["role"] != "admin" {
+		t.Fatalf("with the new token: %v", b)
+	}
+	if _, b := do(t, tunnel, "GET", "/api/state", nil, cookie); b["role"] != "viewer" {
+		t.Fatalf("with the old token: %v", b)
+	}
+	cookie = map[string]string{"Cookie": "navtex_token=" + newTok}
 	// the wrong token gets nothing
 	if code, _ := do(t, tunnel, "GET", "/api/settings", nil, tokHdr("wrong")); code != 403 {
 		t.Fatalf("a wrong token: %d", code)
