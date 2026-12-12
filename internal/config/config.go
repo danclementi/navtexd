@@ -45,6 +45,7 @@ type Config struct {
 	Compare     Compare             `json:"compare"`
 	Output      Output              `json:"output"`
 	Update      Update              `json:"update"`
+	Report      Report              `json:"report"`
 	Extra       [Channels - 1]Extra `json:"extra"`
 	Migrated    string              `json:"migrated,omitempty" hidden:"true" doc:"Internal: the one-time changes already made to this settings file"`
 }
@@ -520,6 +521,7 @@ func defaultConfig() Config {
 		Server:  Server{Listen: "127.0.0.1:8080", TabTitle: "navtexd", OpenBrowser: true, MaxViewers: 50, MaxPerViewer: 6, ViewerRate: 10},
 		Output:  Output{Format: "text", IncompleteMessages: true},
 		Update:  Update{Check: true},
+		Report:  Report{Sort: DefaultReportSort},
 	}
 }
 
@@ -532,6 +534,9 @@ func (c Config) validate(top bool) error {
 	bad := func(format string, a ...any) { errs = append(errs, fmt.Errorf(format, a...)) }
 	if top && c.Server.RemoteAdmin && len(c.Server.Token) < MinRemoteToken {
 		bad("server.remote_admin needs server.token to be at least %d characters (use Generate in Options)", MinRemoteToken)
+	}
+	if _, err := ParseReportSort(c.Report.Sort); top && err != nil {
+		bad("%v", err)
 	}
 	if top && len([]rune(c.Server.TabTitle)) > 60 {
 		bad("server.tab_title is too long (at most 60 characters)")
@@ -958,7 +963,7 @@ const HPSDRCarrierHz = 3000.0
 // liveFields lists the options (paths, or prefixes ending in ".") that can be applied to a running channel; see
 // RestartNeeded. The tests check that this list and RestartNeeded agree for every option.
 var liveFields = []string{
-	"operator.", "update.", "identify.", "logging.", "compare.", "record.", "clips.all_channels", "autocorrect.", "meters.", "segment.", "channel.name", "channel.comment", "decoder.", "input.device.autotune", "input.device.manual_carrier_hz", "input.device.notch_hz", "input.device.notch_width_hz", "input.hpsdr.notch_hz", "input.hpsdr.notch_width_hz", "input.sdrconnect.notch_hz", "input.sdrconnect.notch_width_hz", "input.spyserver.notch_hz", "input.spyserver.notch_width_hz", "input.stdin.notch_hz", "input.stdin.notch_width_hz", "input.file.notch_hz", "input.file.notch_width_hz", "input.hpsdr.autotune",
+	"operator.", "update.", "report.", "identify.", "logging.", "compare.", "record.", "clips.all_channels", "autocorrect.", "meters.", "segment.", "channel.name", "channel.comment", "decoder.", "input.device.autotune", "input.device.manual_carrier_hz", "input.device.notch_hz", "input.device.notch_width_hz", "input.hpsdr.notch_hz", "input.hpsdr.notch_width_hz", "input.sdrconnect.notch_hz", "input.sdrconnect.notch_width_hz", "input.spyserver.notch_hz", "input.spyserver.notch_width_hz", "input.stdin.notch_hz", "input.stdin.notch_width_hz", "input.file.notch_hz", "input.file.notch_width_hz", "input.hpsdr.autotune",
 	"input.hpsdr.manual_carrier_hz", "input.sdrconnect.autotune", "input.sdrconnect.manual_carrier_hz", "input.spyserver.autotune", "input.spyserver.manual_carrier_hz", "channel.view_offset_hz", "input.stdin.autotune", "input.stdin.manual_carrier_hz", "input.file.autotune", "input.file.manual_carrier_hz",
 	"receiver.demod.presence_db", "receiver.demod.presence_offset_hz", "receiver.demod.timing_gain",
 	"receiver.demod.timing_confidence", "receiver.demod.timing_lost_blocks", "receiver.demod.timing_metric",
@@ -1019,7 +1024,7 @@ func RestartNeededFor(a, b Config, ch int) bool {
 func restartNeededSingle(a, b Config) bool {
 	neutral := func(c *Config) {
 		c.Operator, c.Server, c.Meters, c.Logging, c.Segment = Operator{}, Server{}, Meters{}, Logging{}, segment.Config{}
-		c.Compare, c.Update = Compare{}, Update{}
+		c.Compare, c.Update, c.Report = Compare{}, Update{}, Report{}
 		c.Clips.AllChannels = false
 		c.Record = Record{}
 		c.Channel.Name, c.Channel.Comment, c.Channel.ViewOffset = "", "", 0

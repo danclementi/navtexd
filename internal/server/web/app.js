@@ -677,6 +677,7 @@
       selectChan(i); optPage = "channel" + (i + 1); document.querySelector("#tabs button[data-tab=options]").click();
     });
   }
+  NX.openOptions = (page) => { optPage = page; document.querySelector("#tabs button[data-tab=options]").click(); };
   $("b-addchan").onclick = () => { const k = activeList().length, free = []; for (let i = 1; i < N; i++) if (!enabledCh(i)) free.push(i); optPage = "channel" + ((free[0] || 1) + 1); document.querySelector("#tabs button[data-tab=options]").click(); };
   $("b-showlogin").onclick = () => { state.loginOpen = !state.loginOpen; $("login").hidden = !state.loginOpen; if (state.loginOpen) $("tok").focus(); };
   $("b-logout").onclick = async () => { try { await api("POST", "/api/logout"); } catch (e) { /* the page is reloaded anyway */ } location.reload(); };
@@ -730,14 +731,14 @@
     note.hidden = true; $("opt-bar").hidden = false; $("opt-hint").hidden = false;
     try { const sj = await api("GET", "/api/settings"); fields = sj.fields; optHist = sj.history || []; } catch (e) { note.hidden = false; note.textContent = e.message; return; }
     if (seq !== optSeq) return; // a newer load of this page has started (two at once would each add the pages)
-    const title = { operator: "Operator and position", identify: "Station identification", input: "Input source", "input.device": "Audio input (sound card or virtual audio cable)", "input.hpsdr": "Radio (OpenHPSDR, Protocol 1 or 2)", "input.sdrconnect": "SDRplay RSP (through SDRconnect)", "input.spyserver": "Airspy HF+ (through SpyServer)", "input.stdin": "Raw stream (standard input)", "input.file": "WAV file", channel: "Channel", ddc: "Down-converter", decoder: "Decoder", receiver: "Receiver (FSK demodulator)", segment: "Message segmentation", logging: "Logging", autocorrect: "Word autocorrection", meters: "Meters and spectrum", server: "Network server", output: "Output (command line)", update: "Program updates", clips: "Audio clips", record: "Recording of the signal after the down-converter (the record button)", compare: "Compare two channels (saves a clip when their messages differ)" };
+    const title = { report: "Report order (Report tab)", operator: "Operator and position", identify: "Station identification", input: "Input source", "input.device": "Audio input (sound card or virtual audio cable)", "input.hpsdr": "Radio (OpenHPSDR, Protocol 1 or 2)", "input.sdrconnect": "SDRplay RSP (through SDRconnect)", "input.spyserver": "Airspy HF+ (through SpyServer)", "input.stdin": "Raw stream (standard input)", "input.file": "WAV file", channel: "Channel", ddc: "Down-converter", decoder: "Decoder", receiver: "Receiver (FSK demodulator)", segment: "Message segmentation", logging: "Logging", autocorrect: "Word autocorrection", meters: "Meters and spectrum", server: "Network server", output: "Output (command line)", update: "Program updates", clips: "Audio clips", record: "Recording of the signal after the down-converter (the record button)", compare: "Compare two channels (saves a clip when their messages differ)" };
     const nameOf = (p, d) => { const f = fields.find((x) => x.path === p); return (f && String(f.value).trim()) || d; };
     const pages = [
       ["station", "Station", ["operator", "identify"]],
       ["channel1", nameOf("channel.name", "Channel 1"), ["channel", "input", "input.device", "input.hpsdr", "input.sdrconnect", "input.spyserver", "input.stdin", "input.file", "receiver", "decoder", "segment", "ddc"]],
       ...[0, 1, 2].map((k) => { const p = `extra.${k}.`; return ["channel" + (k + 2), nameOf(p + "channel.name", "Channel " + (k + 2)), ["extra." + k, ...["channel", "input", "input.device", "input.hpsdr", "input.sdrconnect", "input.spyserver", "input.stdin", "input.file", "receiver", "decoder", "segment", "ddc"].map((x) => p + x)]]; }),
       ["logging", "Logging", ["logging", "autocorrect"]],
-      ["display", "Display", ["meters"]],
+      ["display", "Display", ["meters", "report"]],
       ["scheduler", "Scheduler", ["scheduler"]],
       ["clips", "Clips, recording and comparison", ["clips", "record", "compare"]],
       ["network", "Network", ["server", "update"]],
@@ -847,6 +848,7 @@
             let dl = document.getElementById("radio-list"); if (!dl) { dl = document.createElement("datalist"); dl.id = "radio-list"; document.body.append(dl); }
             dl.replaceChildren(...(NX.knownRadios || []).map((r) => { const o = document.createElement("option"); o.value = r.addr; o.label = r.name || ""; o.textContent = r.label; return o; }));
           }
+          else if (f.path === "report.sort") { inp = document.createElement("input"); inp.type = "hidden"; inp.value = f.value; inp._ui = NX.reportSortUI(inp); }
           else { inp = document.createElement("input"); inp.type = f.kind === "int" || f.kind === "float" ? "number" : "text"; if (inp.type === "number") inp.step = f.kind === "int" ? "1" : "any"; inp.value = f.value; }
           inp.dataset.path = f.path; inp.dataset.orig = String(f.value);
           const live = f.apply === "live";
@@ -899,7 +901,8 @@
             };
             doc.append(document.createElement("br"), rb);
           }
-          row.append(name, inp, doc); fs.appendChild(row);
+          row.append(name, inp, doc); if (inp._ui) { inp.after(inp._ui); row.classList.add("wide"); }
+          fs.appendChild(row);
         }
       }
       if (extra.box && id === "logging") page.appendChild(extra.box);

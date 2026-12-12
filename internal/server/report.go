@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"navtex/internal/config"
 	"navtex/internal/store"
 )
 
@@ -107,38 +108,137 @@ func fitStation(name string, w int) string {
 	return strings.TrimRight(string([]rune(name[:len(name)-len(cc)])[:keep]), " ") + cc
 }
 
-// reportLess is the order of a report: by frequency, then by the decoding channel that received the record, then by time.
-func reportLess(a, b store.Record) bool {
-	ra, rb := reportRank(a.Channel), reportRank(b.Channel)
-	if ra != rb {
-		return ra < rb
-	}
-	if ra == len(reportOrder) && a.Channel != b.Channel {
-		return a.Channel < b.Channel
-	}
-	if a.Rcv != b.Rcv {
-		return a.Rcv < b.Rcv
-	}
-	return a.Received.Before(b.Received)
+// sortKey is the value of one sort level for one record: records compare by n, then by s.
+type sortKey struct {
+	n int64
+	s string
 }
 
-// reportRecords returns the stored records for ids, once each; IDs that no longer exist are dropped. They are grouped by
-// frequency (518, 490, 486, 424, 4209.5 kHz, any other after those), within a frequency by decoding channel (the receivers
-// that listen to the same frequency with other antennas), and in time order within a channel.
-func (s *Server) reportRecords(ids []int64) []store.Record {
+func (a sortKey) less(b sortKey) bool { return a.n < b.n || a.n == b.n && a.s < b.s }
+
+// reportSorted is a report's records in report order, with the levels of report.sort and each record's values for them.
+type reportSorted struct {
+	recs   []store.Record
+	levels []config.ReportLevel
+	keys   [][]sortKey
+}
+
+// reportKey is the value of key for rec: frequency (518, 490, 486, 424, 4209.5 kHz, then others ascending), NAVAREA and
+// B1 (not known last), time, decoding channel, station (by name and country, unidentified last).
+func (s *Server) reportKey(key string, rec store.Record) sortKey {
+	switch key {
+	case "frequency":
+		r := reportRank(rec.Channel)
+		if r == len(reportOrder) {
+			return sortKey{n: int64(r)<<32 | int64(rec.Channel)}
+		}
+		return sortKey{n: int64(r) << 32}
+	case "navarea":
+		if rec.NavArea <= 0 {
+			return sortKey{n: 1 << 30}
+		}
+		return sortKey{n: int64(rec.NavArea)}
+	case "b1":
+		if rec.B1 == "" || rec.B1 == "?" {
+			return sortKey{n: 1}
+		}
+		return sortKey{s: rec.B1}
+	case "time":
+		return sortKey{n: rec.Received.UnixNano()}
+	case "channel":
+		return sortKey{n: int64(rec.Rcv)}
+	case "station":
+		if st, ok := s.cat.Station(rec.StationID); ok {
+			return sortKey{s: strings.ToUpper(st.Name + "," + st.CountryCode)}
+		}
+		return sortKey{n: 1}
+	}
+	return sortKey{}
+}
+
+// reportRecords returns the stored records for ids, once each (IDs that no longer exist are dropped), in the order of
+// report.sort; records that are level on every chosen key are in time order.
+func (s *Server) reportRecords(ids []int64) reportSorted {
 	seen := map[int64]bool{}
-	var recs []store.Record
+	var out reportSorted
 	for _, n := range ids {
 		if seen[n] {
 			continue
 		}
 		seen[n] = true
 		if rec, ok := s.st.Get(n); ok {
-			recs = append(recs, rec)
+			out.recs = append(out.recs, rec)
 		}
 	}
-	sort.SliceStable(recs, func(i, j int) bool { return reportLess(recs[i], recs[j]) })
-	return recs
+	levels, _ := config.ParseReportSort(s.run.Config().Report.Sort) // (checked when it was set)
+	return sortReport(out.recs, levels, s.reportKey)
+}
+
+// sortReport puts recs in the order of levels, with key giving a record's value for a key.
+func sortReport(recs []store.Record, levels []config.ReportLevel, key func(string, store.Record) sortKey) reportSorted {
+	keys := make([][]sortKey, len(recs))
+	for i, rec := range recs {
+		keys[i] = make([]sortKey, len(levels))
+		for k, l := range levels {
+			keys[i][k] = key(l.Key, rec)
+		}
+	}
+	idx := make([]int, len(recs))
+	for i := range idx {
+		idx[i] = i
+	}
+	sort.SliceStable(idx, func(x, y int) bool {
+		a, b := idx[x], idx[y]
+		for k := range levels {
+			if ka, kb := keys[a][k], keys[b][k]; ka != kb {
+				return ka.less(kb)
+			}
+		}
+		ra, rb := recs[a], recs[b]
+		if !ra.Received.Equal(rb.Received) {
+			return ra.Received.Before(rb.Received)
+		}
+		return ra.ID < rb.ID
+	})
+	out := reportSorted{recs: make([]store.Record, len(idx)), levels: levels, keys: make([][]sortKey, len(idx))}
+	for i, j := range idx {
+		out.recs[i], out.keys[i] = recs[j], keys[j]
+	}
+	return out
+}
+
+// sep is what goes between record i-1 and record i: the first level whose value changes starts a new group there, and so
+// does every level after it, so the strongest separator of those levels is used ("heading", "blank" or "none").
+func (r reportSorted) sep(i int) string {
+	for k := range r.levels {
+		if r.keys[i][k] == r.keys[i-1][k] {
+			continue
+		}
+		best := "none"
+		for _, l := range r.levels[k:] {
+			if l.Sep == "heading" {
+				return "heading"
+			}
+			if l.Sep == "blank" {
+				best = "blank"
+			}
+		}
+		return best
+	}
+	return "none"
+}
+
+// describe names the order for the Report tab: "Frequency › Channel › Date/Time".
+func (r reportSorted) describe() string {
+	names := map[string]string{"frequency": "Frequency", "navarea": "NAVAREA", "b1": "B1", "time": "Date/Time", "channel": "Channel", "station": "Station"}
+	var p []string
+	for _, l := range r.levels {
+		p = append(p, names[l.Key])
+	}
+	if len(p) == 0 {
+		return "Date/Time"
+	}
+	return strings.Join(p, " › ")
 }
 
 func readReportReq(w http.ResponseWriter, r *http.Request) (reportReq, bool) {
@@ -162,20 +262,23 @@ func (s *Server) reportList(w http.ResponseWriter, r *http.Request, id Identity)
 	}
 	dist := s.withDist(id)
 	out := []recordMsg{}
-	for _, rec := range s.reportRecords(q.IDs) {
+	sorted := s.reportRecords(q.IDs)
+	for _, rec := range sorted.recs {
 		out = append(out, brief(rec, dist))
 	}
-	writeJSON(w, 200, map[string]any{"records": out})
+	writeJSON(w, 200, map[string]any{"records": out, "order": sorted.describe()})
 }
 
-// reportText answers POST /api/report/text {ids, info}: the report as plain text, grouped by frequency (a blank line between the decoding channels of one frequency) and in time order. info (the operator's
+// reportText answers POST /api/report/text {ids, info}: the report as plain text, in the order of report.sort (by default
+// grouped by frequency, a blank line between the decoding channels of one frequency, in time order). info (the operator's
 // personal information, administrators only) goes before or after the messages, or is left out.
 func (s *Server) reportText(w http.ResponseWriter, r *http.Request, id Identity) {
 	q, ok := readReportReq(w, r)
 	if !ok {
 		return
 	}
-	recs := s.reportRecords(q.IDs)
+	sorted := s.reportRecords(q.IDs)
+	recs := sorted.recs
 	info := ""
 	if mode := q.Info; id.Role == Admin && (mode == "header" || mode == "footer") {
 		info = strings.TrimSpace(s.run.Config().Operator.Info)
@@ -214,16 +317,21 @@ func (s *Server) reportText(w http.ResponseWriter, r *http.Request, id Identity)
 	}
 	khzW, callW := reportWidths(rows)
 	head := reportHeader(khzW, callW)
-	// the summary table: the column heading starts every frequency group (a frequency without messages has no group)
-	for i, rec := range recs {
-		if i == 0 || rec.Channel != recs[i-1].Channel {
+	// the summary table: the column heading at the top, and between the groups of report.sort what their levels ask for
+	for i := range recs {
+		sep := "heading"
+		if i > 0 {
+			sep = sorted.sep(i)
+		}
+		switch sep {
+		case "heading":
 			if i > 0 {
 				put("")
 			}
 			put("%s", head)
 			put("%s", strings.Repeat("-", len(head)))
-		} else if rec.Rcv != recs[i-1].Rcv {
-			put("") // a blank line between the decoding channels of one frequency
+		case "blank":
+			put("")
 		}
 		put("%s", rows[i].text(khzW, callW))
 	}

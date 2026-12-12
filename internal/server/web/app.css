@@ -861,3 +861,11 @@ button.updpill { color: #fff; background: var(--good); border-color: transparent
 #upd-notes { max-height: 14em; overflow: auto; white-space: pre-wrap; font-size: 12px; background: var(--bg); padding: 6px 8px; border-radius: 4px; }
 #upd-msg:empty { display: none; }
 #upd .row button[hidden] { display: none; }
+
+/* Options > Display: report order (report.js) */
+.rpsort > div { display: flex; gap: 6px; align-items: center; margin: 3px 0; }
+.rpsort > div > span { white-space: nowrap; }
+.rpsort > div > span:first-child { min-width: 4.5em; }
+.rpsort select { width: auto; min-width: 10em; }
+.rpsort select[hidden], .rpsort span[hidden] { display: none; }
+#rp-order { margin: 2px 0 4px; }

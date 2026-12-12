@@ -205,6 +205,8 @@ func TestLiveListMatchesRestartRule(t *testing.T) {
 			v = "Europe/Oslo"
 		case "identify.strictness":
 			v = "lenient"
+		case "report.sort":
+			v = "station:heading,time:none"
 		}
 		if err := Set(&next, f.Path, v); err != nil {
 			t.Errorf("%s: %v", f.Path, err)

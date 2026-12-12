@@ -57,12 +57,25 @@
   }
 
   async function load() {
-    try { R.rows = (await api("POST", "/api/report/list", { ids: NX.replist.ids() })).records; } catch (e) { $("rp-count").textContent = e.message; return; }
+    let res;
+    try { res = await api("POST", "/api/report/list", { ids: NX.replist.ids() }); R.rows = res.records; } catch (e) { $("rp-count").textContent = e.message; return; }
+    showOrder(res.order);
     const have = new Set(R.rows.map((r) => r.id));
     NX.replist.keepOnly(R.rows.map((r) => r.id)); // records deleted from the log drop out of the list
     R.sel = new Set([...R.sel].filter((id) => have.has(id))); R.anchor = -1;
     if (R.shown && !have.has(R.shown)) showNone(); // the record in the text pane left the list
     render();
+  }
+  // the order of the report (report.sort), and where it is set
+  function showOrder(order) {
+    const p = $("rp-order"); p.replaceChildren();
+    if (!order) return;
+    p.append("Order: " + order + ". ");
+    if (admin()) {
+      const a = document.createElement("button"); a.type = "button"; a.className = "linkbtn"; a.textContent = "Change it under Options \u203a Display";
+      a.onclick = () => NX.openOptions("display");
+      p.append(a);
+    } else p.append("(set by the administrator under Options \u203a Display)");
   }
   function showNone() { R.shown = 0; $("rp-title").textContent = ""; $("rp-text").textContent = ""; }
   async function show(id) {
@@ -230,4 +243,49 @@
   let rlt = 0;
   NX.listen("replist", () => { if (NX.shown("report")) { clearTimeout(rlt); rlt = setTimeout(load, 80); } textChanged(); });
   NX.tabs.report = load;
+  // Options > Display: report.sort as a list of selects, one level per line: the key, and what separates its groups.
+  // The hidden input inp holds the setting's text (frequency:heading,channel:blank,time:none); a change is saved at once.
+  NX.reportSortUI = (inp) => {
+    const KEYS = [["", "\u2014"], ["frequency", "Frequency"], ["navarea", "NAVAREA"], ["b1", "B1"], ["time", "Date/Time"], ["channel", "Channel"], ["station", "Station"]];
+    const SEPS = [["heading", "column heading"], ["blank", "blank line"], ["none", "nothing"]];
+    const LEVELS = KEYS.length - 1;
+    const box = document.createElement("div"); box.className = "rpsort";
+    const rows = [];
+    for (let i = 0; i < LEVELS; i++) {
+      const line = document.createElement("div");
+      const k = document.createElement("select"), sp = document.createElement("select");
+      for (const [v, t] of KEYS) k.add(new Option(t, v));
+      for (const [v, t] of SEPS) sp.add(new Option(t, v));
+      k.title = i === 0 ? "Sort first by" : "Then by (among records that are level so far)";
+      sp.title = "What goes between the groups of this level: the column heading again, a blank line, or nothing";
+      const lab = document.createElement("span"); lab.textContent = i === 0 ? "Sort by" : "then by";
+      const lab2 = document.createElement("span"); lab2.textContent = "between groups:";
+      line.append(lab, k, lab2, sp); box.append(line); rows.push({ k, sp, lab2 });
+      k.onchange = sp.onchange = () => { sync(); save(); };
+    }
+    const note = document.createElement("p"); note.className = "small";
+    note.textContent = "Records that are still level after the last level are in time order. When a level changes, the levels after it start new groups too, so the strongest separator among them is used.";
+    box.append(note);
+    const sync = () => { // a key can be chosen once; a level without a key has no separator
+      const used = new Set(rows.map((r) => r.k.value).filter(Boolean));
+      for (const r of rows) {
+        for (const o of r.k.options) o.disabled = !!o.value && o.value !== r.k.value && used.has(o.value);
+        r.sp.disabled = !r.k.value; r.sp.hidden = r.lab2.hidden = !r.k.value;
+      }
+    };
+    const load = (spec) => {
+      spec = (spec || "").trim().toLowerCase();
+      const parts = spec === "none" ? [] : (spec || "frequency:heading,channel:blank,time:none").split(",").filter(Boolean);
+      rows.forEach((r, i) => { const [k, s] = (parts[i] || "").split(":"); r.k.value = k || ""; r.sp.value = s || "none"; });
+      sync();
+    };
+    const save = () => {
+      const parts = rows.filter((r) => r.k.value).map((r) => r.k.value + ":" + r.sp.value);
+      inp.value = parts.length ? parts.join(",") : "none";
+      inp.dispatchEvent(new Event("change"));
+      setTimeout(() => load(inp.value), 0); // (a refused change puts the saved value back)
+    };
+    load(inp.value);
+    return box;
+  };
 })();

@@ -242,7 +242,7 @@ Filled so far: Status (in-progress message and recent records fill the panel; th
 - **Revisions:** the received text (`lines`) is never changed. `Record.Revs` (`rev`, items `{l,s,e,o,n}` = line, start, end, old, new) holds operator replacements. `Effective(i)`/`EffectiveLines()` substitute each stretch as `<New>`; the `<…>` marks show in the UI (class `.revd`, tooltip "received: …"), in the dialog, in the report text and are what autocorrection and the reverser work on. `PATCH /api/messages/{id}` takes `rev:{op:"add"|"del"|"clear",…}`: `add` needs line `l`, text `t` (1–400 printable ASCII, no `<`/`>`) and either `s`/`e` or `find`+`occ`; overlaps are refused. Admin only. The detail response adds `eff`.
 - **Log tab flow:** select text in the message (or click a wrong-shift suggestion) → "Use selection" → Reverse → edit the result → "Replace in message". The list of revisions has per-item "undo" and "undo all".
 - **Spectrum scale:** the mini display and the Spectrum tab each keep their own LOG/LIN (`navtex.mini.scale`, `navtex.spec.scale`).
-- **Report tab:** Personal info radios (Omit / As header / As footer, remembered per browser; admin only, since it is `operator.info`), "Save Report" (browser save dialog through `showSaveFilePicker`, or an ordinary download if the browser lacks it) and "Copy to Clipboard". Both use `POST /api/report/text` with `info` omit, header or footer: records in time order, a header line per record (UTC, kHz, station, B1B2, Q, km if allowed, comment) and the effective text.
+- **Report tab:** Personal info radios (Omit / As header / As footer, remembered per browser; admin only, since it is `operator.info`), "Save Report" (browser save dialog through `showSaveFilePicker`, or an ordinary download if the browser lacks it) and "Copy to Clipboard". Both use `POST /api/report/text` with `info` omit, header or footer: records in the order of `report.sort` (below), a header line per record (UTC, kHz, station, B1B2, Q, km if allowed, comment) and the effective text.
 
 **Report layout (NavtexDX):** `report.txt` follows the NavtexDX sample: CR LF line ends; a title row and 64 dashes; one summary row per message (`YYYYMMDD HHMM kHz $<area><B1> CALL NAME,CC` with the distance right-aligned at column 59 and the comment in `[ ]`); a blank line, `RAW LOG`; then, per message separated by `---`, the summary row again and every line as `YYYY-MM-DD HH:MM:SS qq> text` (autocorrections as `[WORD]`/`[A|B]`, operator revisions as `<…>`), and a final `"  "` row. Personal info goes before the title row or after the last message. The suggested file name is `NDXyyyymmdd_hhmmss.TXT` (local time).
 
@@ -624,4 +624,20 @@ From a code review after the v0.12 release.
   is present); publish a GitHub release tagged `v<V>` (not a draft or pre-release) with the packages, the sums file and
   the `.sig`. The release text is shown as "what's new". Raise `server.Version` before building.
 - **Not done:** counting installations (no simple mechanism without collecting data); a Windows service or installer.
+
+## 62. Report order (`report.sort`)
+
+- One server option (live), set on Options › Display with up to six rows of two selects: a key (Frequency, NAVAREA, B1,
+  Date/Time, Channel, Station, or none) and what separates its groups (column heading, blank line, nothing). A key can be
+  chosen once; empty rows close up. Stored as text, `key:sep` levels joined by commas; `""` means the default
+  `frequency:heading,channel:blank,time:none` (the order reports always had) and `none` means time order with one heading.
+  `config.ParseReportSort` reads and validates it.
+- Sorting (`sortReport`): level by level; frequency in the order 518, 490, 486, 424, 4209.5 kHz, then others ascending;
+  NAVAREA and B1 unknown last; channel by number; station by name and country, unidentified last. Records still level are in
+  time order, then by ID. `POST /api/report/list` and `/api/report/text` (summary and RAW LOG) use the same order; the list
+  also returns `order` ("Frequency › Channel › Date/Time"), which the Report tab shows above the table with a link to the
+  option for administrators.
+- Separators: the summary starts with the column heading. Between two records, the first level whose value changes starts a
+  new group, and so does every level after it, so the strongest separator among those levels is used. With the default this
+  is exactly the old layout (heading at a new frequency, blank line at a new channel).
 
