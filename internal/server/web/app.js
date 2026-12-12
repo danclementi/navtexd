@@ -561,6 +561,7 @@
     const on = (n, f) => es.addEventListener(n, (e) => f(JSON.parse(e.data)));
     on("bye", (m) => { byeShown = true; clearTimeout(lostTimer); lostTimer = 0; srvMsg((m.msg || "The server has been shut down.") + " You have been disconnected. When the server is running again this page reconnects by itself; if it does not, reload it with Ctrl+F5."); });
     on("hello", (h) => {
+      if (NX.version && NX.version !== h.version) { location.reload(); return; } // the server was upgraded (or gone back): load its page
       NX.version = h.version; $("about-ver").textContent = "v" + h.version; $("about-ver2").textContent = "v" + h.version;
       clearTimeout(lostTimer); lostTimer = 0; byeShown = false; srvMsg(""); // (re)connected: any "server closed" message is stale
       state.offset = h.now - Date.now();
@@ -586,6 +587,7 @@
     const rc = (m) => m.rcv || 0;
     on("meters", (m) => { const i = rc(m); state.chans[i].meters = m; showLeds(i); if (i === state.sel) showMeters(m); });
     on("net", showNet);
+    on("update", (m) => fire("update", m));
     const gotSpec = (s) => { const i = rc(s); state.chans[i].spec = s; if (i === state.sel) state.spec = s; if (enabledCh(i)) scheduleSpec(); };
     on("spectrum", gotSpec);
     on("spectrum2", (m) => { specChain = specChain.then(() => expandSpec(m)).then((s) => { if (s) gotSpec(s); }).catch(() => {}); });
@@ -728,7 +730,7 @@
     note.hidden = true; $("opt-bar").hidden = false; $("opt-hint").hidden = false;
     try { const sj = await api("GET", "/api/settings"); fields = sj.fields; optHist = sj.history || []; } catch (e) { note.hidden = false; note.textContent = e.message; return; }
     if (seq !== optSeq) return; // a newer load of this page has started (two at once would each add the pages)
-    const title = { operator: "Operator and position", identify: "Station identification", input: "Input source", "input.device": "Audio input (sound card or virtual audio cable)", "input.hpsdr": "Radio (OpenHPSDR, Protocol 1 or 2)", "input.sdrconnect": "SDRplay RSP (through SDRconnect)", "input.spyserver": "Airspy HF+ (through SpyServer)", "input.stdin": "Raw stream (standard input)", "input.file": "WAV file", channel: "Channel", ddc: "Down-converter", decoder: "Decoder", receiver: "Receiver (FSK demodulator)", segment: "Message segmentation", logging: "Logging", autocorrect: "Word autocorrection", meters: "Meters and spectrum", server: "Network server", output: "Output (command line)", clips: "Audio clips", record: "Recording of the signal after the down-converter (the record button)", compare: "Compare two channels (saves a clip when their messages differ)" };
+    const title = { operator: "Operator and position", identify: "Station identification", input: "Input source", "input.device": "Audio input (sound card or virtual audio cable)", "input.hpsdr": "Radio (OpenHPSDR, Protocol 1 or 2)", "input.sdrconnect": "SDRplay RSP (through SDRconnect)", "input.spyserver": "Airspy HF+ (through SpyServer)", "input.stdin": "Raw stream (standard input)", "input.file": "WAV file", channel: "Channel", ddc: "Down-converter", decoder: "Decoder", receiver: "Receiver (FSK demodulator)", segment: "Message segmentation", logging: "Logging", autocorrect: "Word autocorrection", meters: "Meters and spectrum", server: "Network server", output: "Output (command line)", update: "Program updates", clips: "Audio clips", record: "Recording of the signal after the down-converter (the record button)", compare: "Compare two channels (saves a clip when their messages differ)" };
     const nameOf = (p, d) => { const f = fields.find((x) => x.path === p); return (f && String(f.value).trim()) || d; };
     const pages = [
       ["station", "Station", ["operator", "identify"]],
@@ -738,7 +740,7 @@
       ["display", "Display", ["meters"]],
       ["scheduler", "Scheduler", ["scheduler"]],
       ["clips", "Clips, recording and comparison", ["clips", "record", "compare"]],
-      ["network", "Network", ["server"]],
+      ["network", "Network", ["server", "update"]],
       ["cli", "Command line", ["output"]],
     ];
     const known = new Set(pages.flatMap((p) => p[2]));

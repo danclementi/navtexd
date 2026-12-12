@@ -51,6 +51,9 @@ server and a multi-client browser UI, comparable to YaND. Public GPL v3 project.
 - `atomicfile` — `atomicfile.Write` for settings, lists and other small files that are rewritten: a temporary file, flushed,
   then renamed over the old one, so a crash never leaves a part of a file. Use it rather than `os.WriteFile` for any file
   that is replaced.
+- `update` — the update check, the signed one-click upgrade and going back (SERVER_DESIGN §61); `cmd/navtexsign` makes the
+  release key and signs `SHA256SUMS-v<V>.txt`. The private key is never in the repository or a session: only the
+  maintainer signs. A release must carry the sums file and its `.sig`, and the package names `update.PackageName` expects.
 
 ## Commands
 - `go vet ./... && go test ./...` (the `internal/hpsdr` tests take about 30 s)

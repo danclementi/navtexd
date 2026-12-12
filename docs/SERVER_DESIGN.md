@@ -586,3 +586,42 @@ From a code review after the v0.12 release.
 - **Frequency.** Each station has a dot in the colour of its frequency, the same as the dot by its Frequency check box: 518 blue, 490 green, 486 red, 424 purple, 4209.5 orange (`--fq-*` in app.css, lighter in the dark theme). A station that is due carries its frequency (`f`); a decoded entry takes the frequency of its parts when they are all on one (an unidentified entry may mix them and then has no dot).
 - **Path marks** (`internal/timeline/path.go`, `timeline.Judge`). For a station that is due, three bars say how open the path from the receiver is likely to be in the middle of the slot: likely, possible or unlikely, from where it is dark along the great circle (`geo.Intermediate`, `astro.Elevation`). Within 400 km the ground wave carries it at any hour (likely), within 800 km at least by day (possible). Beyond, the sun is looked at in nine points from 10 % to 90 % of the way (where the hops meet the ionosphere); a point is dark with the sun 10° or more below the horizon (the D layer that absorbs medium-wave skywave by day goes some time after sunset). All nine dark: likely; at least half dark with the sun below the horizon at the points nearest both ends (the first and the last hop): possible; otherwise unlikely. The tooltip gives the reason, the distance, and the sun at the receiver, half way and at the station. Example, Norfolk (Virginia) to Den Helder in December: likely from 23:00 to 07:00 UTC, possible from 21:30 and until 08:30, unlikely by day. It is a guide from darkness only: geomagnetic storms, static and the station's power are not in it. Like the bearing, it needs the receiver's position and is not sent to a viewer who may not know it.
 - Considered and not done: learning from the log (the operator's site and antennas change, and reception is not always logged); space weather (the NOAA planetary K index and its three-day forecast could downgrade high-latitude paths during storms).
+
+## 61. Update notice and one-click upgrade, signed releases
+
+- **Check.** `internal/update` asks `api.github.com/repos/danclementi/navtexd/releases/latest` (drafts and pre-releases
+  are never offered) three minutes after start and then when a day has passed, while `update.check` is on (a live
+  option, default on); **Check now** asks at once whatever the option. A failure is shown in the box, never as a
+  warning. Versions compare by number (`0.13` > `0.12`, `0.12.1` > `0.12`). A newer release is logged once and sent to
+  administrators as an `update` event; `GET /api/update` gives the state. Everything here is admin-only.
+- **Packages.** `navtexd-v<V>-windows.zip`, `-linux-amd64.tar.gz`, `-linux-arm64.tar.gz`, `-linux-armv7.tar.gz` (chosen by
+  GOOS/GOARCH/GOARM). The program (`navtexd.exe` / `navtexd`) may be at the top or in a folder. Only the program is
+  replaced; the station table and help are built in.
+- **Signature.** Every release carries `SHA256SUMS-v<V>.txt` and `SHA256SUMS-v<V>.txt.sig`, the base64 ed25519 signature
+  of the sums file made with `navtexsign sign -key FILE SHA256SUMS-v<V>.txt`. The public key is `update.PublicKey`
+  (made by `navtexsign keygen`); the private key stays with the maintainer, outside the repository. Install refuses a
+  release without a valid signature or whose package does not match its checksum. `navtexsign verify` checks a release
+  by hand. A build without the key shows the notice but cannot install.
+- **Install** (`POST /api/update/install`, runs in the background, progress in `update` events): download and check;
+  copy the top-level `.json` and `.txt` files of the data folder to `backups/before-upgrade-from-v<old>-<time>/` and the
+  database to `backups/messages-before-upgrade-from-v<old>-<time>.db` (two kept); write `<exe>.new`, rename the running
+  program to `<exe>.old` (a running program can be renamed on Windows too), rename the new one into place, note the old
+  version in `<exe>.old.version`. Any failure before the swap changes nothing. Install needs the program's folder to be
+  writable; otherwise the box says why.
+- **Restart.** The server calls `Restart`: main stops as on Ctrl-C (channels, store, data-folder lock, browsers told
+  "navtexd is restarting as v<V>") and its first-registered deferred function starts the program again with the same
+  arguments: `exec` in place on Linux/macOS (same process id, so systemd notices nothing), a new process in the same
+  console on Windows. The program path is taken at startup, because after the rename the system reports `<exe>.old`.
+  `NAVTEXD_RESTARTED` keeps it from opening another browser tab. A page whose reconnect `hello` carries another version
+  reloads itself.
+- **Going back** (`POST /api/update/rollback`, or `navtexd -rollback` when the new version does not start): restore the
+  settings saved when the old version was upgraded (a newer settings file may hold options the old one refuses), swap the
+  program files (the newer one is kept as `.old`, so it can be installed again) and restart. The message log is not
+  restored. `-rollback` refuses while navtexd holds the data folder.
+- **Making a release:** build the four packages with the names above; `sha256sum navtexd-v<V>-* > SHA256SUMS-v<V>.txt`
+  (or `Get-FileHash` on Windows, same two-column format); `navtexsign sign -key <private key file> SHA256SUMS-v<V>.txt`;
+  `navtexsign verify SHA256SUMS-v<V>.txt` (checks the signature against the built-in key and every listed package that
+  is present); publish a GitHub release tagged `v<V>` (not a draft or pre-release) with the packages, the sums file and
+  the `.sig`. The release text is shown as "what's new". Raise `server.Version` before building.
+- **Not done:** counting installations (no simple mechanism without collecting data); a Windows service or installer.
+

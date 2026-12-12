@@ -445,6 +445,12 @@
 <dialog id="about-dlg" class="about">
   <h3>navtexd <span id="about-ver2"></span></h3>
   <p>A NAVTEX decoder with a web interface, modelled on YaND. Free software under the GNU General Public License, version 3, without any warranty.</p>
+  <div id="upd" hidden>
+    <p id="upd-status"></p>
+    <pre id="upd-notes" hidden></pre>
+    <p id="upd-msg" class="small"></p>
+    <div class="row"><button id="upd-install" type="button" hidden>Install</button><button id="upd-check" type="button">Check now</button><button id="upd-back" type="button" hidden></button></div>
+  </div>
   <p id="about-contact" hidden>Questions or problems? Write to <a href="mailto:dan@clementi.us?subject=navtexd">dan@clementi.us</a> and mention the version above.</p>
   <div class="row"><button id="about-close" type="button">Close</button></div>
 </dialog>
@@ -456,7 +462,7 @@
   <span class="fnet" title="Data sent to all connected clients"><span class="small">NET</span> <b id="t-net">-</b></span>
   <span class="fnet" title="Connected browsers"><span class="small">USERS</span> <b id="t-users">-</b></span>
   <span id="sched-text" class="grow" title="Stations on air now (from the station table, NAVAREAs ticked in the Schedule tab)"></span>
-  <span id="conn" class="pill">connecting</span><span id="role" class="pill"></span><button id="b-showlogin" type="button" class="pill verbtn" title="Log in with the access token to get full access" hidden>Log in</button><button id="b-logout" type="button" class="pill verbtn" title="Forget the access token in this browser" hidden>Log out</button><button id="about-ver" type="button" class="pill verbtn" title="About this program">v</button>
+  <span id="conn" class="pill">connecting</span><span id="role" class="pill"></span><button id="b-showlogin" type="button" class="pill verbtn" title="Log in with the access token to get full access" hidden>Log in</button><button id="b-logout" type="button" class="pill verbtn" title="Forget the access token in this browser" hidden>Log out</button><button id="b-update" type="button" class="pill verbtn updpill" title="A newer version of navtexd has been released" hidden></button><button id="about-ver" type="button" class="pill verbtn" title="About this program">v</button>
 </footer>
 <script src="prefs.js"></script>
 <script src="app.js"></script>
@@ -474,5 +480,6 @@
 <script src="timeline.js"></script>
 <script src="opts.js"></script>
 <script src="layout.js"></script>
+<script src="update.js"></script>
 </body>
 </html>

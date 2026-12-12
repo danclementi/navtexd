@@ -19,6 +19,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -31,6 +32,7 @@ import (
 	"navtex/internal/server"
 	"navtex/internal/sitor"
 	"navtex/internal/store"
+	"navtex/internal/update"
 )
 
 type setFlags []string
@@ -49,6 +51,8 @@ func main() {
 		show    = flag.Int64("show", 0, "print one stored record (by id) and exit")
 		stdin   = flag.Bool("stdin", false, "read raw PCM from standard input")
 		verbose = flag.Bool("v", false, "print status changes and a level/quality line every 5 s")
+		version = flag.Bool("version", false, "print the version and exit")
+		back    = flag.Bool("rollback", false, "go back to the version replaced by the last upgrade (the program file kept beside this one, and the settings saved then), and exit")
 		sets    setFlags
 	)
 	flag.Var(&sets, "set", "override any option: -set decoder.unreadable=star (repeatable)")
@@ -72,6 +76,14 @@ func main() {
 	explicitFlags := map[string]bool{}
 	flag.Visit(func(f *flag.Flag) { explicitFlags[f.Name] = true })
 
+	if *version {
+		fmt.Println("navtexd v" + server.Version)
+		return
+	}
+	if *back {
+		rollback(*dataDir)
+		return
+	}
 	if *listDev {
 		devs, err := capture.List()
 		if err != nil {
@@ -210,6 +222,13 @@ func main() {
 		fatal(err)
 	}
 
+	var restarting atomic.Bool
+	exe := programFile()
+	defer func() { // (registered first, so it runs last: after the data folder is released)
+		if restarting.Load() {
+			restart(exe)
+		}
+	}()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	lock, err := dirlock.Acquire(*dataDir)
@@ -236,6 +255,8 @@ func main() {
 		fatal(err)
 	}
 	srv := server.New(st)
+	srv.UpdateKey, srv.Executable = update.PublicKey, exe
+	srv.Restart = func() { restarting.Store(true); stop() }
 	web := srv.Hooks()
 	var lastPrint float64
 	hooks := app.Hooks{
@@ -304,7 +325,7 @@ func main() {
 				for _, u := range networkURLs(actual) {
 					fmt.Printf("  from other computers: %s\n", u)
 				}
-				if cfg.Server.OpenBrowser {
+				if cfg.Server.OpenBrowser && os.Getenv(restartedEnv) == "" {
 					openBrowser(url)
 				}
 			}
@@ -341,6 +362,29 @@ func main() {
 			return
 		}
 	}
+}
+
+// rollback goes back to the program and settings replaced by the last upgrade (-rollback): for when the new version
+// does not start, so its web interface cannot do it.
+func rollback(dataDir string) {
+	lock, err := dirlock.Acquire(dataDir)
+	if err != nil {
+		if errors.Is(err, dirlock.ErrBusy) {
+			fatal(fmt.Errorf("navtexd is running with the data folder %s; stop it first", dataDir))
+		}
+		fatal(err)
+	}
+	defer lock.Release()
+	exe := programFile()
+	if exe == "" {
+		fatal(errors.New("the program file is not known"))
+	}
+	v, err := update.RollbackAll(exe, dataDir, server.Version)
+	if err != nil {
+		fatal(err)
+	}
+	fmt.Printf("navtexd v%s is back in place (v%s is kept as %s), with the settings saved when v%s was upgraded.\nStart navtexd again.\n",
+		v, server.Version, filepath.Base(update.Previous(exe)), v)
 }
 
 // defaultDataDir is the folder "navtex-data" next to the program, so that a copy unpacked into its own folder keeps its

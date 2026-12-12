@@ -854,3 +854,10 @@ table.grid th.filtered .lbl { font-style: italic; }
 #tab-timeline .tl-none, #tab-timeline .tl-sep { color: var(--dim); font-weight: 400; }
 #st-table td.pri { text-align: center; }
 #st-table td.pri input { margin: 0; vertical-align: middle; }
+
+/* the update notice (update.js) */
+button.updpill { color: #fff; background: var(--good); border-color: transparent; }
+#upd { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 4px; }
+#upd-notes { max-height: 14em; overflow: auto; white-space: pre-wrap; font-size: 12px; background: var(--bg); padding: 6px 8px; border-radius: 4px; }
+#upd-msg:empty { display: none; }
+#upd .row button[hidden] { display: none; }

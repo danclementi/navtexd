@@ -61,7 +61,9 @@ Done: rows of 10 minutes over twelve hours each way, the Pri column, channel and
 - One-line Linux installer script (download the right release binary for the machine, check its SHA-256, create a systemd
   unit; no Docker): needs Linux arm64 / armv7 release builds first. Raspberry Pi 3 / 4 section in the README; try
   `parec` against a virtual sink, and fall back to `arecord` if `parec` fails.
-- Packaging: Windows service, systemd unit, installer; code signing against SmartScreen warnings.
+- Packaging: Windows service, systemd unit, installer; code signing against SmartScreen warnings. (The update notice
+  and the signed one-click upgrade are done, SERVER_DESIGN §61; a systemd unit needs nothing special for it.)
+- Counting installations: set aside (no simple mechanism without collecting data).
 - Linux build and test.
 - Decoder quality: indicator for how well the DX and RX copies of each character agree.
 - Reading YaND's DX-ATLAS `.csv` export (not a log; the YaND database and report import is done, SERVER_DESIGN §45).

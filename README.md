@@ -165,14 +165,39 @@ selects the channel the page shows: the header controls, spectrum, meters, in-pr
 follow it, and the Log tab gets a Channel filter and a channel badge on each record. The header has one small spectrum per channel (click one to select that channel and open the Spectrum tab; LOG/LIN is set there, per channel), and the Auto (carrier auto-tune) checkbox and LOCK light are on the channel's line (LOCK is greyed out while Auto is off). To enter a carrier by hand, switch Auto off and drag the dashed line, or use Options. The Options page has a tab per channel (Channel 1 to
 Channel 4) with that channel's settings. Settings from an older version's `second` group are carried over automatically.
 
+## Updating
+
+Once a day navtexd asks GitHub whether a newer version has been released (`update.check`, on the Options page under
+Network; nothing about your installation is sent). When there is one, administrators see a green "v… available" badge
+at the bottom right of the page. Click it to see what is new and **Install**: navtexd downloads the package for your
+system, checks it (below), saves the settings and the message log in `navtex-data/backups`, puts the new program in
+place of the old one, keeps the old one beside it as `navtexd.exe.old` (`navtexd.old` on Linux), and restarts. Open pages
+reload by themselves. Install needs the program's folder to be writable by the user navtexd runs as.
+
+To go back, use **Go back to v…** in the same box (also reached by clicking the version number at the bottom right).
+It puts the old program back with the settings saved when it was upgraded (setting changes made since then are lost;
+the message log stays as it is). If the new version does not start at all, stop it and run `navtexd -rollback` (with
+`-data DIR` if you use another data folder), or rename the files yourself.
+
+Every release has a `SHA256SUMS-v….txt` file and its signature, `SHA256SUMS-v….txt.sig`, made with the project's
+release key. navtexd installs a package only if the signature matches the key built into it and the package matches
+its checksum, so a changed or damaged download is refused. Updating by hand (unpacking the new zip over the old
+program) works as before.
+
 ## Security notes
 
 - By default the web server listens on the loopback address only. Use `-listen :8080` only on a network you trust.
-- Only direct connections from the local machine or a private network get admin rights. Requests that carry proxy
-  headers (Cloudflare and similar) are always view-only, and write requests must carry the `X-Navtex` header.
-- There are no user accounts or passwords. Do not expose the admin listener to the internet.
+- Browsers on the local machine or a private network have full (administrator) access and never need a password.
+  Requests from elsewhere, or that come through a proxy or tunnel (Cloudflare and similar), are view-only, and write
+  requests must carry the `X-Navtex` header.
+- To administer navtexd from outside the local network, turn on `server.remote_admin` and set an access token
+  (`server.token`, at least 16 characters; the Generate button makes one). A browser that logs in with it gets full
+  access, so keep the token secret, use it only over HTTPS (for example through a tunnel), and change it if it leaks.
+  Wrong tokens are rate-limited.
 - Looking up the location of connecting browsers (`server.geo_lookup`) is off by default, because it sends client
   addresses to an external service.
+- The update check sends nothing but an ordinary request for the latest release to GitHub; it can be turned off with
+  `update.check`.
 
 ## Building from source
 

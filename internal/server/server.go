@@ -60,6 +60,14 @@ type Server struct {
 	acc    *Access
 	places *placer
 
+	// Restart, if set, restarts the program (after an upgrade). UpdateKey is the public key that releases are signed
+	// with (update.PublicKey); Executable the program file (default: os.Executable).
+	Restart    func()
+	UpdateKey  string
+	Executable string
+	upd        updater
+	byeNote    atomic.Value // the closing message to send instead of the usual one (string)
+
 	// Notify receives the console messages about connecting browsers (one line each); nil = print to standard output.
 	Notify func(line string)
 
@@ -87,6 +95,7 @@ func (s *Server) Attach(r *app.Runner, cat *catalog.Catalog) {
 	s.ui = openUI(r.DataDir())
 	s.acc = NewAccess(func() config.Server { return r.Config().Server })
 	s.acc.Limiter = &s.logins
+	s.initUpdater()
 }
 
 // Hub returns the event hub.
@@ -394,6 +403,7 @@ func (s *Server) Serve(ctx context.Context, listen, tunnel string) error {
 	}
 	s.updateSun()
 	go s.scheduleLoop(ctx)
+	go s.updateLoop(ctx)
 	tick := time.NewTicker(time.Minute)
 	defer tick.Stop()
 	for {
@@ -409,7 +419,11 @@ func (s *Server) Serve(ctx context.Context, listen, tunnel string) error {
 			}
 			return err
 		case <-ctx.Done():
-			s.Bye("The server has been shut down.")
+			msg, _ := s.byeNote.Load().(string)
+			if msg == "" {
+				msg = "The server has been shut down."
+			}
+			s.Bye(msg)
 			for _, sv := range srvs {
 				sv.Close()
 			}
@@ -459,6 +473,7 @@ func (s *Server) handler(tunnel bool) http.Handler {
 	mux.HandleFunc("GET /api/events", s.events(tunnel))
 	s.recordRoutes(mux, tunnel)
 	s.maintenanceRoutes(mux, tunnel)
+	s.updateRoutes(mux, tunnel)
 	s.stationRoutes(mux, tunnel)
 	s.presetRoutes(mux, tunnel)
 	s.scheduleRoutes(mux, tunnel)
