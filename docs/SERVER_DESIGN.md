@@ -650,3 +650,29 @@ From a code review after the v0.12 release.
   through `PUT /api/settings`; "Save this order as…" names the order in use; "Delete a saved order…" leaves the order in
   use unchanged.
 
+## 63. Cutting a record in two
+
+- Fading can join two transmissions into one record: one station fading out while another, often with the same B1 on the
+  same frequency, comes up (0x497F: Moisie's forecast, then Santa Marta's coastal warning from the middle of a line).
+- **Review:** CUT… (administrators, records of two lines or more) opens a dialog with the received lines exactly as stored
+  (no revisions, no autocorrection, so that a position is a position in the received text), each with its time and quality.
+  A click (`caretPositionFromPoint` / `caretRangeFromPoint`) or the arrow keys place the cut mark; a preview names the end of
+  part 1, the start of part 2 and its time. A suggestion is placed where one is found: before a ZCZC that is not the first
+  line, else after the longest run of two or more lines below 5 % quality followed by a line of 10 % or more.
+- **`POST /api/messages/{id}/cut {v, line, col}`** (`cut.go`): col counts characters. `cutRecord` splits the line;
+  part 2 starts at the line's time plus 70 ms per character (one NAVTEX character), which is also where part 1 ends. Blank
+  lines at the ends of a part go. Part 1 keeps B1, B2, serial and the repaired start of a message or incomplete record
+  (message if its last line is NNNN, else incomplete); a fragment gives fragments. Part 2 is a fragment, or a message or
+  incomplete record with the header of its first line when that starts with ZCZC. Quality: the lines' quality weighted by
+  their visible characters. The comment, channel and decoding channel are kept; the operator's B1 / NAVAREA lock and chosen
+  station are not. Revisions follow their line (offsets moved); one the cut goes through is dropped and the log says so.
+  Each part is then identified (`Catalog.Enrich`: a fragment gets no station, as when received) and autocorrected. Both
+  parts are kept (the short-fragment rule and selective logging do not apply).
+- **Store** (`Store.Cut`): one transaction and one batch of kind `cut`; the record leaves the table (kept whole in
+  `edit_history`, so it is not in the trash) and the parts are added with new numbers, each with an `edit_history` row of
+  empty data. Undo (`UndoAction`, which also returns the numbers it removed) deletes the parts wherever they are (log or
+  trash, with any history of later edits of them) and puts the record back with its number; later actions on the parts are
+  higher on the stack and are undone first. Old cut batches are purged with the edits (`TrashKeep`).
+- The Review then shows part 1 (part 2 is next); when a selection is being read, the parts take the record's place in it,
+  and Undo takes them out again.
+

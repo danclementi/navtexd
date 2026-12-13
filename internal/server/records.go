@@ -26,6 +26,7 @@ func (s *Server) recordRoutes(mux *http.ServeMux, tunnel bool) {
 	mux.HandleFunc("PATCH /api/messages/{id}", s.admin(tunnel, s.patchMessage))
 	mux.HandleFunc("DELETE /api/messages/{id}", s.admin(tunnel, s.deleteMessage))
 	mux.HandleFunc("POST /api/messages/delete", s.admin(tunnel, s.deleteMessages))
+	mux.HandleFunc("POST /api/messages/{id}/cut", s.admin(tunnel, s.cutMessage))
 	mux.HandleFunc("GET /api/messages/undo", s.admin(tunnel, s.undoInfo))
 	mux.HandleFunc("POST /api/messages/undo", s.admin(tunnel, s.undoDelete))
 	mux.HandleFunc("GET /api/trash", s.admin(tunnel, s.trashList))
@@ -474,7 +475,7 @@ func (s *Server) undoInfo(w http.ResponseWriter, r *http.Request, id Identity) {
 // undoDelete brings back the records of the last deletion.
 func (s *Server) undoDelete(w http.ResponseWriter, r *http.Request, id Identity) {
 	last, _ := s.st.LastDeletion()
-	recs, err := s.st.Undo()
+	recs, removed, err := s.st.UndoAction()
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			fail(w, 404, errors.New("nothing to undo"))
@@ -484,6 +485,13 @@ func (s *Server) undoDelete(w http.ResponseWriter, r *http.Request, id Identity)
 		return
 	}
 	switch {
+	case last.Kind == "cut" && len(recs) == 1:
+		parts := make([]string, len(removed))
+		for i, id := range removed {
+			parts[i] = hexID(id)
+			s.hub.Publish("record", recordMsg{Action: "delete", ID: id}, false, false)
+		}
+		s.run.Log("info", fmt.Sprintf("cut of record %s undone: %s removed, the record is back", hexID(recs[0].ID), strings.Join(parts, " and ")))
 	case last.Kind == "edit" && len(recs) == 1:
 		s.run.Log("info", fmt.Sprintf("record %s: %s undone", hexID(recs[0].ID), last.Desc))
 		s.publishRecord("update", recs[0])
@@ -497,7 +505,10 @@ func (s *Server) undoDelete(w http.ResponseWriter, r *http.Request, id Identity)
 	for i, x := range recs {
 		ids[i] = x.ID
 	}
-	writeJSON(w, 200, map[string]any{"restored": len(recs), "kind": last.Kind, "ids": ids, "undo": s.undoState()})
+	if removed == nil {
+		removed = []int64{}
+	}
+	writeJSON(w, 200, map[string]any{"restored": len(recs), "kind": last.Kind, "ids": ids, "removed": removed, "undo": s.undoState()})
 }
 
 // trashList lists the deleted messages (the newest deletion first) for the Database dialog; text= searches them, limit and

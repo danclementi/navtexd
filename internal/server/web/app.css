@@ -871,3 +871,16 @@ button.updpill { color: #fff; background: var(--good); border-color: transparent
 #rp-order { margin: 2px 0 4px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .rpsort > div:first-child { margin-bottom: 6px; }
 select.rporders { width: auto; }
+
+/* the cut dialog (log.js) */
+#cut-dlg { width: min(1000px, 94vw); }
+.cutbody { padding: 8px 12px; }
+.cuttext { font-family: var(--mono, monospace); font-size: 13px; max-height: 55vh; overflow: auto; border: 1px solid var(--line); border-radius: 4px; padding: 4px 0; outline: none; cursor: text; }
+.cuttext:focus { border-color: var(--accent, #2563eb); }
+.cuttext .cl { display: flex; white-space: pre; }
+.cuttext .cl.two { background: rgba(37, 99, 235, 0.07); }
+.cuttext .cg { flex: none; width: 13em; color: var(--muted, #888); user-select: none; padding-left: 6px; }
+.cuttext .ct { flex: 1; }
+.cuttext .cutmark { display: inline-block; width: 0; border-left: 2px solid #d00; height: 1.2em; vertical-align: text-bottom; margin: 0 -1px; position: relative; }
+.cuttext .cutmark::before { content: "\2702"; position: absolute; left: -0.55em; top: -1.05em; font-size: 11px; color: #d00; }
+#cut-prev { min-height: 2.6em; }

@@ -826,6 +826,7 @@
   function syncDelete() {
     const rev = $("rec-showrev").checked;
     $("ld-delete").disabled = !admin() || rev || L.end;
+    $("ld-cut").hidden = !admin(); $("ld-cut").disabled = !admin() || L.end || !L.rec || (L.rec.lines || []).length < 2;
     $("ld-delete").title = rev ? "Not while \"reverse all text\" is checked" : "Delete this record.\nIt is saved first: the undo button brings it back.\nKey: Delete";
   }
   // The Review body (#rv-body) lives in the Review tab. When the tab is not on screen, the pop-up borrows it, and gives it back on close.
@@ -1330,6 +1331,7 @@
   function undoTip(u) {
     const when = NX.stamp(u.rx).slice(0, 16) + " UTC";
     if (u.kind === "edit") return `Undo ${u.desc} on message ${u.hex} (${when})`;
+    if (u.kind === "cut") return `Undo the cut of message ${u.hex} (${when}): its two parts go and it comes back whole`;
     return u.count > 1 ? `Bring back the ${u.count} deleted records, the first is message ${u.hex} (${when}), in their old places` : `Bring back deleted message ${u.hex} (${when}) in its old place`;
   }
   function showUndo(u) {
@@ -1349,7 +1351,8 @@
       const ids = r.ids || [], p = params(); p.set("order", $("n-order").value); p.set("id", ids[0]);
       const at = ids.length ? (await api("GET", "/api/messages/locate?" + p)).index : -1;
       L.gone = false;
-      const S = L.scope, back = S ? ids.filter((id) => S.removed.has(id)) : [];
+      const S = L.scope, back = S ? ids.filter((id) => S.removed.has(id) || (r.kind === "cut" && !S.items.some((x) => x.id === id))) : [];
+      if (S && (r.removed || []).length) { const gone = new Set(r.removed); S.items = S.items.filter((x) => !gone.has(x.id)); }
       if (S && back.length) { // the records come back into the selection that is being read
         for (const id of back) S.removed.delete(id);
         S.items = await scopeItems(new Set([...S.items.map((x) => x.id), ...back]));
@@ -1360,7 +1363,7 @@
         scrollToIndex(at); render();
         if (S && back.length) L.sel = new Set(S.items.map((x) => x.id));
         await select(ids[0], true);
-        $("n-selinfo").textContent = r.kind === "edit" ? "edit undone" : `${r.restored} record${r.restored > 1 ? "s" : ""} restored`;
+        $("n-selinfo").textContent = r.kind === "cut" ? "cut undone: the record is whole again" : r.kind === "edit" ? "edit undone" : `${r.restored} record${r.restored > 1 ? "s" : ""} restored`;
       } else {
         render(); indicate();
         $("n-selinfo").textContent = (r.kind === "edit" ? "edit undone" : `${r.restored} record${r.restored > 1 ? "s" : ""} restored`) + " (not in the current filter)";
@@ -1554,6 +1557,114 @@
   const showDbBtn = () => { $("n-db").classList.toggle("ghost", !admin()); $("n-undo").classList.toggle("ghost", !admin()); };
   $("n-delete").onclick = () => deleteSelected(false);
   $("ld-delete").onclick = () => deleteSelected(true); // no question asked: UNDO is next to it
+
+  // ---- cutting a record in two (SERVER_DESIGN 63): two transmissions that ran together ----
+  // The dialog shows the received lines (as they are stored: the operator's revisions and the autocorrection are not
+  // applied, so that a position is a position in the received text) with a cut mark that a click or the arrow keys place.
+  const cut = { rec: null, line: -1, col: 0 };
+  const cutChars = (i) => Array.from(cut.rec.lines[i].x);
+  // where navtexd would cut: before a ZCZC that is not at the start, or after the longest run of lines (two or more) with
+  // almost no signal that is followed by a line with signal again
+  function cutSuggest(lines) {
+    for (let i = 1; i < lines.length; i++) if (/^\s*ZCZC/.test(lines[i].x)) return [i, 0];
+    let best = null;
+    for (let i = 1; i < lines.length; i++) {
+      if (!(lines[i].q < 5)) continue;
+      let j = i; while (j + 1 < lines.length && lines[j + 1].q < 5) j++;
+      if (j - i >= 1 && j + 1 < lines.length && lines[j + 1].q >= 10 && (!best || j - i > best[1] - best[0])) best = [i, j];
+      i = j;
+    }
+    return best ? [best[1] + 1, 0] : null;
+  }
+  const cutAt = (i, c) => new Date(Date.parse(cut.rec.lines[i].t) + c * 70);
+  function cutPaint() {
+    const box = $("cut-text"), r = cut.rec;
+    box.replaceChildren();
+    r.lines.forEach((l, i) => {
+      const row = el("div", { class: "cl" + (cut.line >= 0 && (i > cut.line || (i === cut.line && cut.col === 0)) ? " two" : "") });
+      row.dataset.i = i;
+      const ct = el("span", { class: "ct" });
+      if (i === cut.line) { const ch = cutChars(i); ct.append(ch.slice(0, cut.col).join(""), el("span", { class: "cutmark" }), ch.slice(cut.col).join("")); }
+      else ct.append(l.x);
+      row.append(el("span", { class: "cg", text: NX.stamp(Date.parse(l.t)).slice(11, 19) + "  " + String(Math.round(l.q)).padStart(3) + "%" }), ct);
+      box.append(row);
+    });
+    const ok = cut.line >= 0 && !(cut.line === 0 && cut.col === 0);
+    $("cut-ok").disabled = !ok;
+    const p = $("cut-prev");
+    if (cut.line < 0) { p.textContent = "Click in the text to place the cut."; return; }
+    const before = [], after = [];
+    r.lines.forEach((l, i) => { const ch = Array.from(l.x); if (i < cut.line) before.push(l.x); else if (i > cut.line) after.push(l.x); else { before.push(ch.slice(0, cut.col).join("")); after.push(ch.slice(cut.col).join("")); } });
+    const last = before.map((x) => x.trim()).filter(Boolean).pop(), first = after.map((x) => x.trim()).filter(Boolean)[0];
+    if (!last || !first) { p.textContent = !last ? "There is no text before the cut." : "There is no text after the cut."; $("cut-ok").disabled = true; return; }
+    const t = NX.stamp(cutAt(cut.line, cut.col).getTime()).slice(11, 22);
+    p.textContent = `Part 1 ends \u201c\u2026${last.slice(-40)}\u201d \u2014 part 2 begins \u201c${first.slice(0, 40)}\u2026\u201d at ${t} UTC` + (/^ZCZC/.test(first) ? " (with its own header)" : " (a fragment: no header)") + ".";
+    box.querySelector(".cutmark")?.scrollIntoView({ block: "nearest" });
+  }
+  $("cut-text").addEventListener("click", (e) => {
+    const pos = document.caretPositionFromPoint ? document.caretPositionFromPoint(e.clientX, e.clientY) : null;
+    const rng = pos ? null : document.caretRangeFromPoint ? document.caretRangeFromPoint(e.clientX, e.clientY) : null;
+    const node = pos ? pos.offsetNode : rng ? rng.startContainer : null, off = pos ? pos.offset : rng ? rng.startOffset : 0;
+    const row = (node && (node.nodeType === 3 ? node.parentElement : node))?.closest(".cl");
+    if (!row) return;
+    const i = Number(row.dataset.i), ct = row.querySelector(".ct");
+    let col;
+    if (!ct.contains(node)) col = node && node.closest && node.closest(".cg") ? 0 : Array.from(cut.rec.lines[i].x).length;
+    else { // characters before the click in this line's text (the mark splits it in two text nodes)
+      const rg = document.createRange(); rg.setStart(ct, 0);
+      try { rg.setEnd(node, off); } catch (x) { return; }
+      col = Array.from(rg.toString()).length;
+    }
+    cut.line = i; cut.col = col; cutPaint();
+  });
+  $("cut-text").addEventListener("keydown", (e) => {
+    if (cut.line < 0) { if (/^Arrow/.test(e.key)) { cut.line = 0; cut.col = 0; cutPaint(); e.preventDefault(); } return; }
+    const n = cut.rec.lines.length, len = (i) => cutChars(i).length;
+    if (e.key === "ArrowLeft") { if (cut.col > 0) cut.col--; else if (cut.line > 0) { cut.line--; cut.col = len(cut.line); } }
+    else if (e.key === "ArrowRight") { if (cut.col < len(cut.line)) cut.col++; else if (cut.line < n - 1) { cut.line++; cut.col = 0; } }
+    else if (e.key === "ArrowUp" && cut.line > 0) { cut.line--; cut.col = Math.min(cut.col, len(cut.line)); }
+    else if (e.key === "ArrowDown" && cut.line < n - 1) { cut.line++; cut.col = Math.min(cut.col, len(cut.line)); }
+    else if (e.key === "Home") cut.col = 0;
+    else if (e.key === "End") cut.col = len(cut.line);
+    else if (e.key === "Enter" && !$("cut-ok").disabled) { $("cut-ok").click(); }
+    else return;
+    e.preventDefault(); cutPaint();
+  });
+  $("ld-cut").onclick = () => {
+    if (!admin() || !L.rec) return;
+    cut.rec = L.rec;
+    const sug = cutSuggest(L.rec.lines);
+    [cut.line, cut.col] = sug || [-1, 0];
+    $("cut-title").textContent = `Cut message ${NX.hex(L.rec.id)} (${NX.stamp(Date.parse(L.rec.rx)).slice(0, 16)} UTC, ${L.rec.st}) in two`;
+    cutPaint();
+    if (sug) $("cut-prev").textContent = "Suggested cut (where the signal comes back after a fade, or at a ZCZC). " + $("cut-prev").textContent;
+    $("cut-dlg").showModal(); $("cut-text").focus();
+  };
+  $("cut-cancel").onclick = () => $("cut-dlg").close();
+  $("cut-ok").onclick = async () => {
+    const r = cut.rec;
+    $("cut-ok").disabled = true;
+    let res;
+    try { res = await api("POST", `/api/messages/${r.id}/cut`, { v: r.v, line: cut.line, col: cut.col }); }
+    catch (e) { alert(e.message); $("cut-ok").disabled = false; return; }
+    $("cut-dlg").close();
+    showUndo(res.undo);
+    const ids = res.ids;
+    L.gen++; L.cache.clear(); L.chunks.clear();
+    try { const j = await fetchRange(0, 1); L.total = j.total; L.all = j.all; L.lt = j.total; L.la = j.all; } catch (e) { return; }
+    const S = L.scope;
+    if (S) { // reading a selection: the parts take the record's place in it
+      S.items = await scopeItems(new Set([...S.items.map((x) => x.id).filter((id) => id !== r.id), ...ids]));
+      S.k = Math.max(0, S.items.findIndex((x) => x.id === ids[0])); S.gap = false; L.end = false;
+    }
+    const p = params(); p.set("order", $("n-order").value); p.set("id", ids[0]);
+    const at = (await api("GET", "/api/messages/locate?" + p)).index;
+    if (at >= 0) { L.anchor = at; L.sel = S ? new Set(S.items.map((x) => x.id)) : new Set([ids[0]]); L.selId = ids[0]; scrollToIndex(at); render(); await select(ids[0], true); }
+    else { render(); }
+    $("n-selinfo").textContent = `cut in two: ${NX.hex(ids[0])} and ${NX.hex(ids[1])}` + (at < 0 ? " (not in the current filter)" : "") + ((res.notes || []).length ? " \u2014 " + res.notes.join("; ") : "");
+    if (rvActive()) $("rec-title").textContent += "  \u2014 part 1 of the cut; part 2 is " + NX.hex(ids[1]);
+    indicate();
+  };
   $("ld-copy").onclick = (e) => copyPlain($("ld-copy"), e.shiftKey);
   $("ld-copyall").onclick = () => copyAll($("ld-copyall"));
   $("ld-report").onclick = () => { if (L.selId) addToReport([L.selId]); };

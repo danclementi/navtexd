@@ -18,7 +18,7 @@ type TrashBatch struct {
 	ID    int64
 	At    time.Time
 	Count int
-	Kind  string    // "delete" or "edit"
+	Kind  string    // "delete", "edit" or "cut"
 	Desc  string    // for an edit: what was changed
 	RecID int64     // the (first) record concerned
 	Rx    time.Time // when that record was received
@@ -33,7 +33,7 @@ type TrashedRecord struct {
 
 // The latest action that still has something to bring back.
 const lastBatchSQL = `SELECT id, at, kind, descr FROM batches b
- WHERE (kind = 'edit' AND EXISTS (SELECT 1 FROM edit_history e WHERE e.batch_id = b.id))
+ WHERE (kind IN ('edit', 'cut') AND EXISTS (SELECT 1 FROM edit_history e WHERE e.batch_id = b.id))
     OR (kind = 'delete' AND EXISTS (SELECT 1 FROM records r WHERE r.batch_id = b.id))
  ORDER BY id DESC LIMIT 1`
 
@@ -45,9 +45,9 @@ func (s *Store) LastDeletion() (TrashBatch, bool) {
 		return TrashBatch{}, false
 	}
 	b.At = parseTS(at)
-	if b.Kind == "edit" {
+	if b.Kind == "edit" || b.Kind == "cut" {
 		var data string
-		rows, err := s.rdb.Query(`SELECT data FROM edit_history WHERE batch_id=? ORDER BY rowid`, b.ID)
+		rows, err := s.rdb.Query(`SELECT data FROM edit_history WHERE batch_id=? AND data<>'' ORDER BY rowid`, b.ID)
 		if err != nil {
 			return TrashBatch{}, false
 		}
@@ -72,25 +72,38 @@ func (s *Store) LastDeletion() (TrashBatch, bool) {
 // Undo takes back the latest action: the records of the last deletion return to the log (with their old numbers), or the record
 // goes back to how it was before the last edit. It returns the records that changed.
 func (s *Store) Undo() ([]Record, error) {
+	recs, _, err := s.UndoAction()
+	return recs, err
+}
+
+// UndoAction is Undo that also returns the numbers of the records the action took away again (the parts of a cut).
+func (s *Store) UndoAction() ([]Record, []int64, error) {
 	tx, err := s.wdb.Begin()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer tx.Rollback()
 	var bid int64
 	var at, kind, desc string
 	if err := tx.QueryRow(lastBatchSQL).Scan(&bid, &at, &kind, &desc); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
-			return nil, ErrNotFound
+			return nil, nil, ErrNotFound
 		}
-		return nil, err
+		return nil, nil, err
 	}
 	var out []Record
+	var removed []int64
 	gained := 0
-	if kind == "edit" { // the record goes back to how it was before the edit
+	if kind == "cut" {
+		r, parts, g, err := s.undoCut(tx, bid)
+		if err != nil {
+			return nil, nil, err
+		}
+		out, gained, removed = append(out, r), g, parts
+	} else if kind == "edit" { // the record goes back to how it was before the edit
 		old, err := s.collect(tx, `SELECT data FROM edit_history WHERE batch_id=? ORDER BY rowid`, bid)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		for _, r := range old {
 			var ver int
@@ -100,7 +113,7 @@ func (s *Store) Undo() ([]Record, error) {
 			case err == nil:
 				r.Version = ver + 1 // clients that kept the edited copy refetch it
 				if err := updateRec(tx, &r); err != nil {
-					return nil, err
+					return nil, nil, err
 				}
 				if del.Valid { // (deleted since, and that deletion is no longer on the stack)
 					gained++
@@ -108,39 +121,39 @@ func (s *Store) Undo() ([]Record, error) {
 			case errors.Is(err, sql.ErrNoRows): // (emptied from the trash since)
 				r.Version++
 				if err := insertRec(tx, &r); err != nil {
-					return nil, err
+					return nil, nil, err
 				}
 				gained++
 			default:
-				return nil, err
+				return nil, nil, err
 			}
 			out = append(out, r)
 		}
 		if _, err := tx.Exec(`DELETE FROM edit_history WHERE batch_id=?`, bid); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	} else {
 		recs, err := s.collect(tx, `SELECT b.data FROM records r JOIN bodies b ON b.id = r.id WHERE r.batch_id=? AND r.deleted_at IS NOT NULL ORDER BY r.id`, bid)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		for _, r := range recs {
 			r.Version++ // clients that kept the old copy refetch it
 			if err := updateRec(tx, &r); err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 			out = append(out, r)
 			gained++
 		}
 	}
 	if _, err := tx.Exec(`DELETE FROM batches WHERE id=?`, bid); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if err := tx.Commit(); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	s.live.Add(int64(gained))
-	return out, nil
+	return out, removed, nil
 }
 
 // collect reads the records of a query that returns one data column, completely, so that the transaction can write afterwards.
@@ -241,8 +254,8 @@ func (s *Store) purgeTrash() error {
 	for _, q := range []string{
 		`DELETE FROM bodies WHERE id IN (SELECT id FROM records WHERE deleted_at IS NOT NULL AND deleted_at < ?)`,
 		`DELETE FROM records WHERE deleted_at IS NOT NULL AND deleted_at < ?`,
-		`DELETE FROM edit_history WHERE batch_id IN (SELECT id FROM batches WHERE kind = 'edit' AND at < ?)`,
-		`DELETE FROM batches WHERE kind = 'edit' AND at < ?`,
+		`DELETE FROM edit_history WHERE batch_id IN (SELECT id FROM batches WHERE kind IN ('edit', 'cut') AND at < ?)`,
+		`DELETE FROM batches WHERE kind IN ('edit', 'cut') AND at < ?`,
 	} {
 		if _, err := tx.Exec(q, cut); err != nil {
 			return err

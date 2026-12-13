@@ -258,6 +258,7 @@
     <span class="dlgsep"></span>
     <button id="ld-undo" type="button" title="Take back the last deletion or edit of a record" disabled>UNDO</button>
     <button id="ld-delete" type="button" title="Delete this record.&#10;It is saved first: the undo button brings it back.&#10;Key: Delete">DELETE</button>
+    <button id="ld-cut" type="button" title="Cut this record in two: for two transmissions that ran together (one fading out as another came up).&#10;Each part is then read as if it had been received that way. The undo button puts the record back.">CUT&hellip;</button>
     <b id="rec-title"></b>
     <span class="grow"></span>
     <label class="check small" title="Advance on removal. Checked: when an edit takes this record out of the list being reviewed (giving a station to an UNID record, for instance, when the list shows only UNID), the next record is shown at once, as after DELETE.&#10;Unchecked: the record stays in view until you step to another one.&#10;The setting is kept in this browser."><input id="rv-adv" type="checkbox"> advance on removal</label>
@@ -353,6 +354,15 @@
     <span class="grow"></span>
     <button id="re-cancel" type="button" class="tb" title="Close without keeping the changes (Esc)"><svg class="ic" aria-hidden="true"><use href="#i-cancel"/></svg><span>cancel</span></button>
     <button id="re-accept" type="button" class="tb" title="Keep the edited text as the report text"><svg class="ic" aria-hidden="true"><use href="#i-thumb-up"/></svg><span>accept</span></button>
+  </div>
+</dialog>
+<dialog id="cut-dlg" aria-label="Cut a record in two">
+  <div class="dlghead"><b id="cut-title">Cut in two</b></div>
+  <div class="cutbody">
+    <p class="small">Click where the second transmission begins (the arrow keys move the cut a character or a line). This is the text as received: time and quality of each line on the left. Each part is then read as if it had come in that way, and identified again.</p>
+    <div id="cut-text" class="cuttext" tabindex="0"></div>
+    <p id="cut-prev" class="small"></p>
+    <div class="row"><button id="cut-ok" type="button" disabled>Cut here</button><button id="cut-cancel" type="button">Cancel</button></div>
   </div>
 </dialog>
 <dialog id="db-dlg" aria-label="Log database">
