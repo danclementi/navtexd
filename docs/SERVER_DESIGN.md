@@ -627,17 +627,26 @@ From a code review after the v0.12 release.
 
 ## 62. Report order (`report.sort`)
 
-- One server option (live), set on Options › Display with up to six rows of two selects: a key (Frequency, NAVAREA, B1,
-  Date/Time, Channel, Station, or none) and what separates its groups (column heading, blank line, nothing). A key can be
+- One server option (live), set on Options › Display with up to seven rows of two selects: a key (Frequency, NAVAREA, B1,
+  Date/Time, Channel, Station, Comment, or none) and what separates its groups (column heading, blank line, nothing). A key can be
   chosen once; empty rows close up. Stored as text, `key:sep` levels joined by commas; `""` means the default
   `frequency:heading,channel:blank,time:none` (the order reports always had) and `none` means time order with one heading.
   `config.ParseReportSort` reads and validates it.
 - Sorting (`sortReport`): level by level; frequency in the order 518, 490, 486, 424, 4209.5 kHz, then others ascending;
-  NAVAREA and B1 unknown last; channel by number; station by name and country, unidentified last. Records still level are in
+  NAVAREA and B1 unknown last; channel by number; station by name and country, unidentified last; comment by its text,
+  case and surrounding spaces ignored, none last. Records still level are in
   time order, then by ID. `POST /api/report/list` and `/api/report/text` (summary and RAW LOG) use the same order; the list
   also returns `order` ("Frequency › Channel › Date/Time"), which the Report tab shows above the table with a link to the
   option for administrators.
 - Separators: the summary starts with the column heading. Between two records, the first level whose value changes starts a
   new group, and so does every level after it, so the strongest separator among those levels is used. With the default this
   is exactly the old layout (heading at a new frequency, blank line at a new channel).
+- Named orders (`reportorders.go`), like the Layout menu: the built-in "Standard" (the default, cannot be replaced or
+  deleted) and up to 30 orders saved by administrators in `navtexd_report_orders.json` in the data folder (name up to 40
+  characters, case-insensitive, unique; the sort is validated). `GET /api/report/orders` gives `builtin`, `saved` and the
+  `current` report.sort; `PUT /api/report/orders {name, sort}` saves or replaces; `POST /api/report/orders/delete {name}`.
+  The menu (`NX.reportOrderMenu`) is above the selects on Options › Display and next to the order note in the Report tab
+  (administrators only): it shows the named order whose sort is in use, or "not saved"; choosing one sets report.sort
+  through `PUT /api/settings`; "Save this order as…" names the order in use; "Delete a saved order…" leaves the order in
+  use unchanged.
 

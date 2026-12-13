@@ -1,6 +1,10 @@
 package server
 
 import (
+	"fmt"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -67,5 +71,61 @@ func TestReportOrder(t *testing.T) {
 		if r.describe() != c.says {
 			t.Errorf("%q: described as %q", c.spec, r.describe())
 		}
+	}
+}
+
+func TestReportOrderByComment(t *testing.T) {
+	recs := orderTestRecs()
+	recs[0].Comment = "beta"
+	recs[3].Comment = "Alpha"
+	recs[5].Comment = "alpha "
+	levels, _ := config.ParseReportSort("comment:blank")
+	r := sortReport(recs, levels, (&Server{}).reportKey)
+	var got []int64
+	for _, rec := range r.recs {
+		got = append(got, rec.ID)
+	}
+	// alpha (case and spaces ignored: 6 before 4 in time), beta, then the records without a comment in time order
+	if fmt.Sprint(got) != "[6 4 1 7 2 5 3]" {
+		t.Errorf("by comment: %v", got)
+	}
+	if r.sep(1) != "none" || r.sep(2) != "blank" || r.sep(3) != "blank" || r.describe() != "Comment" {
+		t.Errorf("separators %s %s %s, %q", r.sep(1), r.sep(2), r.sep(3), r.describe())
+	}
+}
+
+func TestReportOrderPresets(t *testing.T) {
+	s, _, _, dir := setup(t, config.Default())
+	ts := httptest.NewServer(s.handler(false))
+	defer ts.Close()
+	code, b := do(t, ts, "GET", "/api/report/orders", nil, nil)
+	if code != 200 || b["current"] != config.DefaultReportSort || len(b["saved"].([]any)) != 0 {
+		t.Fatalf("list: %d %v", code, b)
+	}
+	if code, b := do(t, ts, "PUT", "/api/report/orders", map[string]any{"name": "  By   station ", "sort": "station:heading,time:none"}, nil); code != 200 || len(b["saved"].([]any)) != 1 {
+		t.Fatalf("save: %d %v", code, b)
+	}
+	if code, b := do(t, ts, "PUT", "/api/report/orders", map[string]any{"name": "by STATION", "sort": "Station:Blank"}, nil); code != 200 {
+		t.Fatalf("replace: %d %v", code, b)
+	} else if x := b["saved"].([]any); len(x) != 1 || x[0].(map[string]any)["sort"] != "station:blank" || x[0].(map[string]any)["name"] != "by STATION" {
+		t.Errorf("after replacing: %v", x)
+	}
+	for _, bad := range []map[string]any{{"name": "standard", "sort": "time"}, {"name": "x", "sort": "time:bogus"}, {"name": " ", "sort": "time"}} {
+		if code, _ := do(t, ts, "PUT", "/api/report/orders", bad, nil); code != 400 {
+			t.Errorf("%v accepted: %d", bad, code)
+		}
+	}
+	if b, err := os.ReadFile(filepath.Join(dir, reportOrdersFile)); err != nil || !strings.Contains(string(b), "by STATION") {
+		t.Errorf("file: %s %v", b, err)
+	}
+	// kept across a restart
+	if o := openReportOrders(dir); len(o.all()) != 1 {
+		t.Errorf("reloaded: %v", o.all())
+	}
+	if code, b := do(t, ts, "POST", "/api/report/orders/delete", map[string]any{"name": "By station"}, nil); code != 200 || len(b["saved"].([]any)) != 0 {
+		t.Errorf("delete: %d %v", code, b)
+	}
+	if code, _ := do(t, ts, "POST", "/api/report/orders/delete", map[string]any{"name": "Standard"}, nil); code != 404 {
+		t.Errorf("deleting the built-in: %d", code)
 	}
 }

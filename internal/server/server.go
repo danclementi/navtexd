@@ -53,6 +53,7 @@ type Server struct {
 	warnAt atomic.Int64 // when the system log was last told about a refused viewer (unix seconds)
 	cat    *catalog.Catalog
 	pre    *presets.Store  // the Log filter presets
+	orders *reportOrders   // the named report orders (reportorders.go)
 	sched  *schedule.Store // the schedule of the Options tab
 	ui     *uiStore        // the display settings that new browsers start from
 	run    *app.Runner
@@ -91,6 +92,7 @@ func New(st *store.Store) *Server { return &Server{st: st, hub: NewHub(), places
 func (s *Server) Attach(r *app.Runner, cat *catalog.Catalog) {
 	s.run, s.cat = r, cat
 	s.pre = presets.Open(r.DataDir())
+	s.orders = openReportOrders(r.DataDir())
 	s.sched = schedule.Open(r.DataDir())
 	s.ui = openUI(r.DataDir())
 	s.acc = NewAccess(func() config.Server { return r.Config().Server })
@@ -474,6 +476,7 @@ func (s *Server) handler(tunnel bool) http.Handler {
 	s.recordRoutes(mux, tunnel)
 	s.maintenanceRoutes(mux, tunnel)
 	s.updateRoutes(mux, tunnel)
+	s.reportOrderRoutes(mux, tunnel)
 	s.stationRoutes(mux, tunnel)
 	s.presetRoutes(mux, tunnel)
 	s.scheduleRoutes(mux, tunnel)

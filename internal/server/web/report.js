@@ -70,11 +70,13 @@
   function showOrder(order) {
     const p = $("rp-order"); p.replaceChildren();
     if (!order) return;
-    p.append("Order: " + order + ". ");
+    p.append("Sorted by " + order + ".");
     if (admin()) {
-      const a = document.createElement("button"); a.type = "button"; a.className = "linkbtn"; a.textContent = "Change it under Options \u203a Display";
+      if (!R.orderMenu) R.orderMenu = NX.reportOrderMenu(() => load());
+      else R.orderMenu.refresh();
+      const a = document.createElement("button"); a.type = "button"; a.className = "linkbtn"; a.textContent = "Edit under Options \u203a Display";
       a.onclick = () => NX.openOptions("display");
-      p.append(a);
+      p.append(R.orderMenu, " ", a);
     } else p.append("(set by the administrator under Options \u203a Display)");
   }
   function showNone() { R.shown = 0; $("rp-title").textContent = ""; $("rp-text").textContent = ""; }
@@ -246,10 +248,12 @@
   // Options > Display: report.sort as a list of selects, one level per line: the key, and what separates its groups.
   // The hidden input inp holds the setting's text (frequency:heading,channel:blank,time:none); a change is saved at once.
   NX.reportSortUI = (inp) => {
-    const KEYS = [["", "\u2014"], ["frequency", "Frequency"], ["navarea", "NAVAREA"], ["b1", "B1"], ["time", "Date/Time"], ["channel", "Channel"], ["station", "Station"]];
+    const KEYS = [["", "\u2014"], ["frequency", "Frequency"], ["navarea", "NAVAREA"], ["b1", "B1"], ["time", "Date/Time"], ["channel", "Channel"], ["station", "Station"], ["comment", "Comment"]];
     const SEPS = [["heading", "column heading"], ["blank", "blank line"], ["none", "nothing"]];
     const LEVELS = KEYS.length - 1;
     const box = document.createElement("div"); box.className = "rpsort";
+    const menu = NX.reportOrderMenu((sort) => { inp.value = inp.dataset.orig = sort; load(sort); });
+    const top = document.createElement("div"); top.append(menu); box.append(top);
     const rows = [];
     for (let i = 0; i < LEVELS; i++) {
       const line = document.createElement("div");
@@ -284,8 +288,61 @@
       inp.value = parts.length ? parts.join(",") : "none";
       inp.dispatchEvent(new Event("change"));
       setTimeout(() => load(inp.value), 0); // (a refused change puts the saved value back)
+      setTimeout(() => menu.refresh(), 600); // (once the change is saved: the menu shows which named order it is)
     };
     load(inp.value);
     return box;
+  };
+  // The menu of named report orders (like the Layout menu): the built-in Standard order and the ones saved on the server.
+  // Choosing one sets report.sort; "Save this order as..." names the order in use; onChanged(sort) follows a choice.
+  NX.reportOrderMenu = (onChanged) => {
+    const sel = document.createElement("select"); sel.className = "rporders";
+    sel.title = "Named report orders: choose one to use it, or save the order in use under a name";
+    let data = null;
+    const key = (o, built) => (built ? "b:" : "s:") + o.name;
+    const fill = () => {
+      sel.replaceChildren();
+      const add = (v, t, off) => { const o = new Option(t, v); o.disabled = !!off; sel.add(o); return o; };
+      let cur = "";
+      for (const o of data.builtin) { add(key(o, true), "Order: " + o.name); if (!cur && o.sort === data.current) cur = key(o, true); }
+      for (const o of data.saved) { add(key(o, false), "Order: " + o.name); if (!cur && o.sort === data.current) cur = key(o, false); }
+      if (!cur) { add("@custom", "Order: not saved"); cur = "@custom"; }
+      add("", "\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500", true);
+      add("@save", "Save this order as\u2026");
+      add("@del", "Delete a saved order\u2026", !data.saved.length);
+      sel.value = cur; sel.dataset.cur = cur;
+    };
+    const refresh = async () => { try { data = await api("GET", "/api/report/orders"); fill(); } catch (e) { /* (an older server) */ } };
+    const find = (v) => [...data.builtin.map((o) => [key(o, true), o]), ...data.saved.map((o) => [key(o, false), o])].find(([k]) => k === v);
+    sel.onchange = async () => {
+      const v = sel.value; sel.value = sel.dataset.cur; sel.blur();
+      if (!data || v === "@custom" || v === sel.dataset.cur) return;
+      try {
+        if (v === "@save") {
+          let n = prompt("Name for this report order (kept on the server, for every administrator):", "");
+          if (n === null) return;
+          n = n.trim().replace(/\s+/g, " ");
+          if (!n) return;
+          const old = data.saved.find((o) => o.name.toLowerCase() === n.toLowerCase());
+          if (old && !confirm("Replace the saved order \u201c" + old.name + "\u201d?")) return;
+          data = await api("PUT", "/api/report/orders", { name: n, sort: data.current }); fill(); return;
+        }
+        if (v === "@del") {
+          const r = sel.getBoundingClientRect();
+          NX.popup(r.left, r.bottom, data.saved.map((o) => ({ text: "Delete \u201c" + o.name + "\u201d", tip: o.sort, fn: async () => {
+            if (!confirm("Delete the saved order \u201c" + o.name + "\u201d? The order in use does not change.")) return;
+            try { data = await api("POST", "/api/report/orders/delete", { name: o.name }); fill(); } catch (e) { alert(e.message); }
+          } })));
+          return;
+        }
+        const hit = find(v); if (!hit) return;
+        await api("PUT", "/api/settings", { changes: { "report.sort": hit[1].sort } });
+        await refresh();
+        if (onChanged) onChanged(hit[1].sort);
+      } catch (e) { alert(e.message); }
+    };
+    sel.refresh = refresh;
+    refresh();
+    return sel;
   };
 })();

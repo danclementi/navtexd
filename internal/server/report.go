@@ -124,7 +124,8 @@ type reportSorted struct {
 }
 
 // reportKey is the value of key for rec: frequency (518, 490, 486, 424, 4209.5 kHz, then others ascending), NAVAREA and
-// B1 (not known last), time, decoding channel, station (by name and country, unidentified last).
+// B1 (not known last), time, decoding channel, station (by name and country, unidentified last), comment (case ignored,
+// none last).
 func (s *Server) reportKey(key string, rec store.Record) sortKey {
 	switch key {
 	case "frequency":
@@ -147,6 +148,12 @@ func (s *Server) reportKey(key string, rec store.Record) sortKey {
 		return sortKey{n: rec.Received.UnixNano()}
 	case "channel":
 		return sortKey{n: int64(rec.Rcv)}
+	case "comment":
+		c := strings.ToUpper(strings.TrimSpace(rec.Comment))
+		if c == "" {
+			return sortKey{n: 1}
+		}
+		return sortKey{s: c}
 	case "station":
 		if st, ok := s.cat.Station(rec.StationID); ok {
 			return sortKey{s: strings.ToUpper(st.Name + "," + st.CountryCode)}
@@ -207,6 +214,15 @@ func sortReport(recs []store.Record, levels []config.ReportLevel, key func(strin
 	return out
 }
 
+// currentSort is report.sort normalised ("" is the default).
+func (s *Server) currentSort() string {
+	cur := strings.ToLower(strings.TrimSpace(s.run.Config().Report.Sort))
+	if cur == "" {
+		cur = config.DefaultReportSort
+	}
+	return cur
+}
+
 // sep is what goes between record i-1 and record i: the first level whose value changes starts a new group there, and so
 // does every level after it, so the strongest separator of those levels is used ("heading", "blank" or "none").
 func (r reportSorted) sep(i int) string {
@@ -230,7 +246,7 @@ func (r reportSorted) sep(i int) string {
 
 // describe names the order for the Report tab: "Frequency › Channel › Date/Time".
 func (r reportSorted) describe() string {
-	names := map[string]string{"frequency": "Frequency", "navarea": "NAVAREA", "b1": "B1", "time": "Date/Time", "channel": "Channel", "station": "Station"}
+	names := map[string]string{"frequency": "Frequency", "navarea": "NAVAREA", "b1": "B1", "time": "Date/Time", "channel": "Channel", "station": "Station", "comment": "Comment"}
 	var p []string
 	for _, l := range r.levels {
 		p = append(p, names[l.Key])
@@ -266,7 +282,7 @@ func (s *Server) reportList(w http.ResponseWriter, r *http.Request, id Identity)
 	for _, rec := range sorted.recs {
 		out = append(out, brief(rec, dist))
 	}
-	writeJSON(w, 200, map[string]any{"records": out, "order": sorted.describe()})
+	writeJSON(w, 200, map[string]any{"records": out, "order": sorted.describe(), "sort": s.currentSort()})
 }
 
 // reportText answers POST /api/report/text {ids, info}: the report as plain text, in the order of report.sort (by default

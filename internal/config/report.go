@@ -7,7 +7,7 @@ import (
 
 // Report holds the options of the Report tab.
 type Report struct {
-	Sort string `json:"sort" doc:"How reports are ordered and what separates their groups (the default is frequency, then decoding channel, then time). Set it with the selects; written out it is key:separator levels separated by commas, keys frequency, navarea, b1, time, channel, station; separators heading, blank, none; none alone = time order"`
+	Sort string `json:"sort" doc:"How reports are ordered and what separates their groups (the default is frequency, then decoding channel, then time). Set it with the selects; written out it is key:separator levels separated by commas, keys frequency, navarea, b1, time, channel, station, comment; separators heading, blank, none; none alone = time order"`
 }
 
 // DefaultReportSort is the order reports always had: by frequency (with a heading), by decoding channel (a blank line
@@ -15,7 +15,7 @@ type Report struct {
 const DefaultReportSort = "frequency:heading,channel:blank,time:none"
 
 // ReportKeys are the sort keys of report.sort, in the order the Options page lists them.
-var ReportKeys = []string{"frequency", "navarea", "b1", "time", "channel", "station"}
+var ReportKeys = []string{"frequency", "navarea", "b1", "time", "channel", "station", "comment"}
 
 // ReportSeps are the separators of a level, strongest first.
 var ReportSeps = []string{"heading", "blank", "none"}
