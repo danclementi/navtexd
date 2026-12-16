@@ -6,10 +6,16 @@ import (
 )
 
 func TestCutAndUndo(t *testing.T) {
-	s, err := Open(t.TempDir())
+	dir := t.TempDir()
+	s, err := Open(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
+	defer func() {
+		if s != nil {
+			s.Close()
+		}
+	}() // (Windows cannot delete the folder of a database that is still open)
 	t0 := time.Date(2026, 12, 13, 8, 23, 0, 0, time.UTC)
 	other, _ := s.Add(Record{Received: t0.Add(-time.Hour), Kind: "message", B1: "A"})
 	orig, _ := s.Add(Record{Received: t0, Kind: "message", B1: "C", B2: "E", Serial: "05", Comment: "ant",
@@ -83,7 +89,11 @@ func TestCutAndUndo(t *testing.T) {
 	}
 	_ = other
 	// it all survives reopening
-	if _, err := Open(t.TempDir()); err != nil {
+	s.Close()
+	if s, err = Open(dir); err != nil {
 		t.Fatal(err)
+	}
+	if s.Count() != 2 {
+		t.Errorf("count after reopening %d", s.Count())
 	}
 }

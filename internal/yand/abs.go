@@ -4,7 +4,8 @@
 // The .ABS file is read without the database engine. What is used of its layout (found by comparing files with what YaND shows):
 //   - 4096-byte pages. Bytes 380..419 of each page hold a header ("ABSP", a checksum, the page type at 388). The data of a page
 //     is its other bytes (4056 of them), the header being left out, so a text may continue over the gap.
-//   - Pages of type 10 hold fixed-size records of 118 bytes. A NAVTEXLOG record is: 0xFC, date (days since 0001-01-01), time
+//   - Pages of type 10 hold fixed-size records of 118 bytes, 34 to a block from data offset 386, so that the last records of a
+//     block run on into the start of the next page (of any type). A NAVTEXLOG record is: 0xFC, date (days since 0001-01-01), time
 //     (milliseconds), frequency (kHz), signal quality (float64), ID letter (2 bytes), message type (2), message number (5),
 //     NAVAREA (1), station (76, with the antenna note of the log after it), and 11 bytes that tell where the text is.
 //   - Pages of type 11 hold the texts ("blobs"), each with a header that repeats its length. The page of a record's text and
@@ -27,6 +28,7 @@ import (
 )
 
 const (
+	runOn     = 386 // the data bytes of a page before its first record: where the records of the page before may run on
 	pageSize  = 4096
 	hdrAt     = 380 // where the page header sits in a page
 	hdrLen    = 40
@@ -109,7 +111,7 @@ func parse(s, ext []byte, q, pg, idx, limit, room int) []blob {
 	if len(ext) > 0 {
 		v = append(append(make([]byte, 0, len(s)+len(ext)), s...), ext...)
 	}
-	for q+8 < len(s) && q < limit {
+	for q < len(s) && q < limit { // a header may begin in the very last bytes of the page and end in the next
 		k, n := 0, 0
 		for _, kk := range []int{8, 6} {
 			if q+kk+16 > len(v) {
@@ -177,7 +179,14 @@ func (f *file) scan() error {
 		if err != nil {
 			return err
 		}
-		if string(p[hdrAt:hdrAt+4]) != "ABSP" || pageType(p) != typeBlobs {
+		if string(p[hdrAt:hdrAt+4]) != "ABSP" {
+			continue
+		}
+		// The texts of a group that run on past their page go on at the start of the next page, whatever its type: a page of
+		// records (its own records begin at 386) has room for them before 380 too.
+		blobs := pageType(p) == typeBlobs
+		t, ok := tails[pg]
+		if !blobs && !ok {
 			continue
 		}
 		s := data(p)
@@ -188,10 +197,13 @@ func (f *file) scan() error {
 			}
 		}
 		room := (f.pages - pg - 1) * dataLen
-		own := parse(s, ext, hdrAt, pg, 0, len(s), room) // a page that is full of the end of a long text has text, not a header, here
-		if t, ok := tails[pg]; ok && t.at < dataLen-24 {
+		var own []blob
+		if blobs {
+			own = parse(s, ext, hdrAt, pg, 0, len(s), room) // a page that is full of the end of a long text has text, not a header, here
+		}
+		if ok && t.at < dataLen-24 {
 			limit := len(s)
-			if len(own) > 0 {
+			if len(own) > 0 || !blobs {
 				limit = hdrAt
 			}
 			if bl := parse(s, ext, t.at, pg, t.next, limit, room); len(bl) > 0 {
@@ -304,6 +316,11 @@ func ReadABS(r io.ReaderAt, size int64) ([]store.Record, Stats, error) {
 		return nil, st, err
 	}
 	var rows [][]byte
+	// A block of records starts at data offset 386 of its page and holds 34 of them: 34·118 bytes do not fit, so the last
+	// records of a block run on into the first data bytes of the next page (342 of them), whatever that page's type. Each page of
+	// rows is therefore read together with the start of the next one; seen keeps a record found there from being read again
+	// when the next page is itself a page of rows.
+	seen := map[[2]int]bool{}
 	for pg := 0; pg < f.pages; pg++ {
 		p, err := f.page(pg)
 		if err != nil {
@@ -313,8 +330,24 @@ func ReadABS(r io.ReaderAt, size int64) ([]store.Record, Stats, error) {
 			continue
 		}
 		s := data(p)
+		own := len(s)
+		if pg+1 < f.pages {
+			np, err := f.page(pg + 1)
+			if err != nil {
+				return nil, st, err
+			}
+			s = append(s, data(np)[:runOn]...)
+		}
 		for o := 0; o+recLen <= len(s); o++ {
 			if s[o] != 0xFC {
+				continue
+			}
+			key := [2]int{pg, o}
+			if o >= own {
+				key = [2]int{pg + 1, o - own}
+			}
+			if seen[key] {
+				o += recLen - 1
 				continue
 			}
 			date, ms, fq := u32(s, o+1), u32(s, o+5), u32(s, o+9)
@@ -322,6 +355,7 @@ func ReadABS(r io.ReaderAt, size int64) ([]store.Record, Stats, error) {
 			if date < 725000 || date > 800000 || ms >= 86400000 || fq < 100 || fq > 30000 || !(sq >= 0 && sq < 1000) {
 				continue
 			}
+			seen[key] = true
 			rows = append(rows, append([]byte(nil), s[o:o+recLen]...))
 			o += recLen - 1
 		}
