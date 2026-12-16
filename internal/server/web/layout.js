@@ -1,11 +1,12 @@
 // Tiled layouts: on a wide screen several tabs are shown at once. The page is a few columns, each a stack of tiles, and a tile holds
 // one tab or a stack of tabs (a tab strip at its top). The tabs are the same sections as always; this file only moves them into tiles
 // and back, so every id stays unique and nothing is copied. A layout is the preset you picked or "my layout" (a preset you changed);
-// both are kept in this browser. Below MINW pixels the page is always the plain tabs.
+// both are kept in this browser. A layout needs PERCOL pixels of window width per column; in a narrower window the page shows the plain
+// tabs until the window is wide enough again (the choice is kept, and the Layout menu, always shown, says so).
 (() => {
   "use strict";
   const NX = window.NX, state = NX.state, $ = (id) => document.getElementById(id);
-  const KEY = "nx-layout", KEYM = "nx-layout-mine", KEYU = "nx-layouts", KEYH = "nx-layouts-hide", MINW = 1400, MINC = 240, MINR = 120, MAXC = 6, MAXR = 6, MAXK = 4;
+  const KEY = "nx-layout", KEYM = "nx-layout-mine", KEYU = "nx-layouts", KEYH = "nx-layouts-hide", PERCOL = 450, MINC = 240, MINR = 120, MAXC = 6, MAXR = 6, MAXK = 4;
   const PRESETS = {
     wide3: { name: "Wide, 3 columns", cols: [
       { w: 1, rows: [{ tab: "status", h: 1 }, { tab: "schedule", h: 1 }] },
@@ -420,11 +421,32 @@
 
   // ---- the layout menu in the tab bar ----
   const menu = mk("select", "presel layoutsel"); menu.id = "layoutsel";
-  menu.title = "Layout: one tab at a time, or several tabs side by side (screens at least " + MINW + " pixels wide).\nThe + and ⋮ buttons of a tile change a layout; the result is \"my layout\".\nUse \"Save this layout as…\" to give a layout a name, \"Delete a layout…\" to remove one.";
   menu.setAttribute("aria-label", "Layout");
+  // the window width a layout needs: PERCOL pixels per column (0 for the plain tabs)
+  const needOf = (cols) => (cols && cols.length ? cols.length * PERCOL : 0);
+  function colsOf(v) {
+    if (v === "tabs") return null;
+    if (v === "mine") return v === S.name && S.cols ? S.cols : mine();
+    if (v.startsWith("u:")) { const u = userOf(v.slice(2)); return u ? u.cols : null; }
+    return PRESETS[v] ? PRESETS[v].cols : null;
+  }
+  const fits = (cols) => window.innerWidth >= needOf(cols);
+  // the menu says whether the chosen layout is on screen or waits for a wider window; it never hides and keeps its size
+  function menuTip() {
+    const need = needOf(S.name === "tabs" ? null : S.cols), w = window.innerWidth;
+    const narrow = need > 0 && w < need;
+    menu.classList.toggle("narrow", narrow);
+    menu.title = (narrow ? "This window is " + w + " pixels wide; the chosen layout needs " + need + " (" + PERCOL + " per column), so the page shows the tabs until the window is wider (or zoomed out).\n\n" : "")
+      + "Layout: one tab at a time, or several tabs side by side (" + PERCOL + " pixels of window width per column).\nThe + and \u22ee buttons of a tile change a layout; the result is \"my layout\".\nUse \"Save this layout as\u2026\" to give a layout a name, \"Delete a layout\u2026\" to remove one.";
+  }
   function menuSync() {
     menu.replaceChildren();
-    const add = (v, t) => { const o = mk("option"); o.value = v; o.textContent = "Layout: " + t; menu.append(o); };
+    const add = (v, t) => {
+      const o = mk("option"); o.value = v;
+      const need = needOf(colsOf(v));
+      o.textContent = "Layout: " + t + (need > window.innerWidth ? "  (needs " + need + " px)" : "");
+      menu.append(o);
+    };
     add("tabs", "tabs");
     for (const k of Object.keys(PRESETS)) if (!H.has(k) || S.name === k) add(k, PRESETS[k].name);
     for (const u of U) add("u:" + u.name, u.name);
@@ -433,9 +455,38 @@
     const sep = mk("option"); sep.disabled = true; sep.textContent = "\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500"; menu.append(sep);
     act("@save", "Save this layout as\u2026"); act("@del", "Delete a layout\u2026");
     menu.value = S.name;
+    menuTip();
   }
   menuSync();
   { const help = $("helplink"); help.parentNode.insertBefore(menu, help); }
+  // a tab whose label is cut short in a narrow window still names itself on hover
+  $("tabs").querySelectorAll(":scope > button").forEach((b) => { if (!b.title) b.title = b.textContent.trim(); });
+  // The tab bar must always show the Layout menu and Help. Its width depends on the window, on the layout (the plain tabs
+  // sit in a narrower column) and on which tabs are shown, so it measures itself: at full size, then with tighter tabs and a
+  // narrower menu (t1, t2); only if that is still too wide do the tab labels give way (cut short with "…").
+  const nav = $("tabs");
+  function fitTabs() {
+    const vis = () => [...nav.children].filter((c) => !c.hidden && getComputedStyle(c).display !== "none");
+    const room = () => { const r = nav.getBoundingClientRect(), cs = getComputedStyle(nav); return r.right - parseFloat(cs.paddingRight); };
+    const over = () => { const k = vis(); return k.length && k[k.length - 1].getBoundingClientRect().right > room() + 0.5; };
+    nav.classList.remove("wrap");
+    nav.classList.add("measure");
+    let fit = false;
+    for (const cls of ["", "t1", "t2"]) {
+      nav.classList.remove("t1", "t2");
+      if (cls) nav.classList.add(cls);
+      if ((fit = !over())) break;
+    }
+    nav.classList.remove("measure");
+    if (!fit) nav.classList.add("wrap"); // still too wide: the tabs go on two rows (whole labels), the menu and Help at the end
+  }
+  let fitQ = 0;
+  const fitSoon = () => { if (!fitQ) fitQ = requestAnimationFrame(() => { fitQ = 0; fitTabs(); }); };
+  window.addEventListener("resize", fitSoon);
+  new ResizeObserver(fitSoon).observe(nav);
+  new MutationObserver(fitSoon).observe(nav, { subtree: true, attributes: true, attributeFilter: ["hidden"], childList: true, characterData: true });
+  if (document.fonts) document.fonts.ready.then(fitSoon);
+  fitSoon();
   menu.onchange = () => {
     const v = menu.value; menu.blur();
     if (v[0] === "@") { menu.value = S.name; if (v === "@save") saveAs(); else deleteMenu(); return; }
@@ -486,12 +537,20 @@
   }
 
   function apply() {
-    const wide = window.innerWidth >= MINW;
-    menu.hidden = !wide;
-    const want = S.name !== "tabs" && wide;
+    const want = S.name !== "tabs" && !!S.cols && fits(S.cols);
     if (want && on) build(); else if (want) enter(); else if (on) leave();
+    menuTip();
   }
-  window.addEventListener("resize", () => { const wide = window.innerWidth >= MINW; menu.hidden = !wide; if ((S.name !== "tabs" && wide) !== on) apply(); });
+  // on a resize: the layout comes or goes when the window crosses what it needs, and the menu's notes follow the width
+  let lastW = window.innerWidth;
+  window.addEventListener("resize", () => {
+    const w = window.innerWidth;
+    const crossed = (c) => c && c.length && (lastW >= needOf(c)) !== (w >= needOf(c));
+    const relabel = [...menu.options].some((o) => o.value && o.value[0] !== "@" && crossed(colsOf(o.value)));
+    lastW = w;
+    if (relabel) { const v = menu.value; menuSync(); menu.value = v; }
+    if ((S.name !== "tabs" && !!S.cols && fits(S.cols)) !== on) apply(); else menuTip();
+  });
 
   // a tab that appears or disappears (the Ephemeris tab needs the receiver position) changes what every tile can show
   let mt = 0;

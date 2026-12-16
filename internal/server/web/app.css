@@ -680,9 +680,11 @@ nav #helplink:hover { color: var(--ink); }
 
 
 /* ---- tiled layouts (layout.js): several tabs side by side on a wide screen ---- */
-nav #layoutsel { margin-left: auto; align-self: center; margin-bottom: 4px; height: 28px; max-width: 220px; }
-nav #layoutsel + #helplink { margin-left: 8px; }
-nav #layoutsel[hidden] + #helplink { margin-left: auto; }
+nav #layoutsel { margin-left: auto; align-self: center; margin-bottom: 4px; height: 28px; width: 200px; max-width: none; flex: none; }
+nav #layoutsel.narrow { color: var(--dim); font-style: italic; border-style: dashed; }
+nav #layoutsel + #helplink { margin-left: 8px; flex: none; }
+/* in a narrow window the tabs give way (their labels end in "…"), never the Layout menu and Help */
+nav > button { flex: 0 1 auto; min-width: 2.5em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 nav button.vis:not(.on) { color: var(--ink); }
 body.tiled nav, body.tiled main { max-width: none; }
 #tiles { flex: 1 1 auto; min-height: 0; display: flex; align-items: stretch; background: var(--bg); border-radius: 0 8px 8px 8px; }
@@ -884,3 +886,13 @@ select.rporders { width: auto; }
 .cuttext .cutmark { display: inline-block; width: 0; border-left: 2px solid #d00; height: 1.2em; vertical-align: text-bottom; margin: 0 -1px; position: relative; }
 .cuttext .cutmark::before { content: "\2702"; position: absolute; left: -0.55em; top: -1.05em; font-size: 11px; color: #d00; }
 #cut-prev { min-height: 2.6em; }
+/* the tab bar fits itself (layout.js fitTabs): tighter tabs and a narrower Layout menu (t1, t2) before any label is cut short;
+   "measure" lays the bar out at full size to see whether it fits */
+nav.t1 > button, nav.t1 #helplink { padding-left: 8px; padding-right: 8px; }
+nav.t1 #layoutsel { width: 170px; }
+nav.t2 > button, nav.t2 #helplink { padding-left: 5px; padding-right: 5px; }
+nav.t2 #layoutsel { width: 140px; }
+nav.measure > button { flex: none; }
+nav.measure #layoutsel { margin-left: 10px; } /* (some room to spare, so that rounding never cuts a label) */
+nav.wrap { flex-wrap: wrap; row-gap: 3px; }
+nav.wrap > button { flex: none; }

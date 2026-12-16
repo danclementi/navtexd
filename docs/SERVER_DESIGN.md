@@ -498,6 +498,18 @@ clamped it while the focused cell was replaced, and Escape no longer scrolls the
 - New data for the columns: the list rows now carry `sc` (identification score, `recordMsg.Score`); `brg` was already there.
 
 ## 48. Named layouts
+- **Width.** A layout needs `PERCOL` = 450 px of window width per column (2 columns 900, 3 columns 1350); in a narrower window the
+  page shows the plain tabs until it is wide enough again, and the choice is kept. (Before December 2026 one limit, 1400 px,
+  applied to every layout, and below it the Layout menu was hidden, so on a 1280 px window, or 1920 px at 150 % scaling,
+  there was no menu at all and no sign of why.) The menu is never hidden and has a fixed width; a layout that does not fit
+  the window has "(needs N px)" in the menu, and while the chosen one waits for a wider window the menu is grey and italic
+  (class `narrow`) and its tooltip gives the window width and what the layout needs. Crossing a layout's width on a resize
+  relabels the menu and enters or leaves the tiles.
+- **Tab bar fit** (`fitTabs`): the bar's width depends on the window, the layout (the plain tabs sit in a column of at most
+  1200 px) and which tabs are shown, so it measures itself (class `measure`: tabs at full size, the menu 10 px from the last
+  tab): full size, then `t1` (tab padding 8 px, menu 170 px), then `t2` (5 px, 140 px); if even `t2` does not fit, `wrap`
+  puts the tabs on two rows with whole labels, the menu and Help at the end. Measured again on resize, when the bar's size
+  changes, when a tab appears or disappears, and when the fonts have loaded. Tabs have a tooltip with their name.
 - Besides the built-in presets and the working copy "my layout" (`nx-layout-mine`), the operator can save the layout on screen under a name: Layout menu > "Save this layout as…" (also in the tile's ⋮ menu). The saved layouts are in `localStorage` (`nx-layouts`: `[{name, cols}]`); the current choice is `nx-layout` with `name` `"u:" + name`. Names are 1–32 characters, compared without regard to case, must not be a built-in name ("tabs", "my layout", a preset's name); saving under an existing name asks before it replaces it.
 - A saved layout is never changed by editing: changing it in a tile turns the screen into "my layout" (the same rule as for the presets), and saving again under the same name updates it. Choosing it copies it, so it is as it was saved.
 - "Delete a layout…" opens a menu (the tile menu's element, anchored at the select): delete a saved layout or "my layout" (each after a confirm), or *remove* a built-in preset from the menu (`nx-layouts-hide`; the preset still works while it is the current one, and "Restore built-in layouts" brings them back). Deleting the layout that is on screen keeps what is on screen, as "my layout" (replacing the previous working copy); deleting "my layout" while it is on screen goes back to plain tabs.
