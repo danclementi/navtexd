@@ -736,3 +736,39 @@ From a code review after the v0.12 release.
   much the same totals.
 - `receiver.demod.timing_jumps=false` gives the old decoding exactly (70 same).
 
+## 66. Per-tone noncoherent detection of the bits (`receiver.demod.bit_metric`)
+
+- **Before:** each symbol's soft value was the discriminator's frequency, the angle of the sum of `y[n]*conj(y[n-1])`
+  over the symbol, in Hz. It ignores amplitude, so a symbol in a fade or in noise gets a full-size, random value, and
+  below roughly 10 dB SNR the phase noise flips bits. The mark/space tone bands (section on timing) fed only the timing.
+- **Now (default, `bit_metric` 0):** the textbook noncoherent FSK receiver. The narrow output is kept as two copies moved
+  by -ShiftHz/2 (mark at 0 Hz) and +ShiftHz/2 (space at 0 Hz) (`mbuf`, `sbuf`, same indices as `zbuf`). For each symbol
+  window the complex samples of each copy are summed (integrate-and-dump at each tone: the wanted tone adds up, the
+  other turns 1.7 times and largely cancels, so a ~100 Hz filter per tone); M and S are the sizes of the sums. Each is
+  divided by its own tone's average strength, updated (0.04 per symbol) only on locked symbols where that tone is the
+  stronger one, so selective fading of one tone does not bias the bits (automatic threshold correction). Soft =
+  ShiftHz/2 x (M/avgM - S/avgS), clipped to +-1.5 x ShiftHz/2: about +-85 for a clean symbol, near 0 for a faded or
+  noisy one, which the repetition combining then weights accordingly.
+- **Carrier tracking** reads `Symbol.Freq`, the discriminator frequency, which is still computed for every symbol: the
+  tracker needs Hz, and per-tone soft values are symmetric by construction. (The first experiments fed the tracker the
+  new soft values, which froze it; with `Freq` the corpus results improved further.)
+- **Measured** (navtexeval, 70 cases, against 0.13.1 + sections 64-65):
+  - starts 0/25/50 ms: words 7332 to 7797, complete messages 375 to 389, unreadable 17331 to 14452; 36 better, 7
+    worse (the worse ones: unreadable rising on clips without readable text);
+  - starts 75/100/125 ms: words 7325 to 7792, messages 371 to 389, unreadable 17676 to 14217; 39 better, 7 worse.
+  - Noise floor for three starts: words +-10, messages +-1, unreadable +-34.
+- **Synthetic** (the real demodulator, continuous-phase FSK, every bit sent twice as in SITOR-B, errors after the two
+  soft values are added): white noise 8 dB Eb/N0, 0.74 % to 0.23 %; 10 dB, 0.065 % to 0.014 % (about 1 dB; the raw rate
+  follows 0.5*exp(-Eb/2N0), the theory for this detector); mark 3 / 6 / 10 dB weaker than space, 3.4 / 9.7 / 17.7 % to
+  0.82 / 3.1 / 6.8 % (the per-tone averages halve these compared with plain M - S scaling); Rayleigh fading 0.5 Hz,
+  flat or each tone on its own, better in every case (selective at 20 dB: 0.48 % to 0.043 %). More sensitive to a
+  mistuned carrier, but still better at 20 Hz off and equal on single bits at 30 Hz.
+- **Tuning** (corpus): average rate 0.02-0.08 flat; clip 1.0 trades unreadable characters for messages, 2.5 is never
+  reached; integrating 80-90 % of the symbol is clearly worse; channel_cutoff_hz 120 worse, 200-250 trade words and
+  messages for fewer unreadable; the existing 140 Hz tone-band filters followed by the sum reject a carrier between
+  the tones far better (interference_test without notch: 24 of 24 messages against 9) but are about 3 symbols long and
+  lose words everywhere else; with the notch on that interferer the sum is best. So the plain sum, with the notch for
+  such interferers.
+- `bit_metric = -1` gives the old decoding exactly (70 same); the tests against the Python reference set it. Live
+  option (no restart).
+

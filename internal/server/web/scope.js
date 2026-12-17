@@ -9,7 +9,7 @@
     { id: "filt", label: "Channel filter", title: "Output of the narrow channel filter (real part) with its envelope" },
     { id: "tones", label: "Tone filters", title: "One-symbol matched filters at the high tone (green) and the low tone (amber)" },
     { id: "disc", label: "Discriminator (Hz)", title: "Instantaneous frequency from the carrier; the dashed lines are the two tones" },
-    { id: "soft", label: "Soft symbols (Hz)", title: "Integrate-and-dump value of each symbol" },
+    { id: "soft", label: "Soft symbols", title: "Soft value of each symbol: about +-85 for a clean symbol, near 0 for a faded or noisy one (with the discriminator bit metric, the frequency in Hz)" },
     { id: "bit", label: "Bits", title: "Decided bits, high tone = 1; blank when symbol timing is not locked" },
   ];
   const pref = {

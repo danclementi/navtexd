@@ -48,11 +48,12 @@ func timingPhase(t *testing.T, d *Demod, x []complex128, delay int) float64 {
 	return math.Mod(math.Atan2(ss, sc)/(2*math.Pi)*40+40, 40)
 }
 
-// refParams are the default parameters with the symbol timing read from the discriminator, as in the Python reference
-// the golden vectors come from.
+// refParams are the default parameters with the symbol timing and the bits read from the discriminator, as in the
+// Python reference the golden vectors come from.
 func refParams(fs float64) Params {
 	p := DefaultParams(fs)
 	p.TimingMetric = -1
+	p.BitMetric = -1
 	return p
 }
 

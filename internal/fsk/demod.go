@@ -20,6 +20,7 @@ type Params struct {
 	ConfThr      float64 `json:"timing_confidence" doc:"Timing confidence needed to lock and stay locked"`
 	MaxLost      int     `json:"timing_lost_blocks" doc:"Consecutive bad blocks before timing lock is dropped"`
 	TimingJumps  bool    `json:"timing_jumps" doc:"Also read the timing of each quarter of a timing block, and follow a jump at once when two neighbouring quarters agree on it (a station that starts its next message with new bit timing: the header is otherwise lost while the 1 s tracker catches up)"`
+	BitMetric    int     `json:"bit_metric" doc:"How the soft value of each bit is made: 0 = per-tone noncoherent detection (the default: the signal moved to each tone in turn and integrated over the bit, each tone measured against its own average strength); -1 = the discriminator of the signal around the carrier (the original method of the Python reference)"`
 	TimingMetric int     `json:"timing_metric" doc:"Where the symbol timing is read from: 0 = the energy in the mark and space tone bands (the default); -1 = the discriminator of the signal around the carrier (the original method of the Python reference)"`
 }
 
@@ -28,9 +29,12 @@ func DefaultParams(fs float64) Params {
 		BlkSyms: 100, Alpha: 0.4, ConfThr: 0.015, MaxLost: 3, TimingJumps: true}
 }
 
-// Symbol is one integrate-and-dump result. Soft is in Hz (+ = higher tone), 0 when not Locked.
+// Symbol is one integrate-and-dump result, 0 when not Locked. Soft is the bit's soft value (+ = higher tone): with
+// per-tone detection (Params.BitMetric 0) a clean bit reads about +-ShiftHz/2 and a faded or noisy one near 0; with the
+// discriminator it is the frequency in Hz. Freq is always the discriminator's frequency in Hz, for the carrier tracker.
 type Symbol struct {
 	Soft   float64
+	Freq   float64
 	Locked bool
 	Center float64 // symbol centre as a sample index of the demodulator's filtered stream (for the scope)
 }
@@ -81,6 +85,8 @@ type Demod struct {
 	n                int64 // samples consumed
 	prev             complex128
 	zbuf             []complex128 // z history starting at absolute index zBase
+	mbuf, sbuf       []complex128 // the narrow output moved down by half the shift (mark at 0 Hz) and up (space at 0 Hz), same indices
+	avgM, avgS       float64      // per-tone detection: each tone's average strength while it is the one sent
 	zBase            int64
 	block            int64 // current timing block
 	edgeEnd          int64 // sample index at which the current block ends
@@ -129,7 +135,7 @@ func NewDemod(p Params, f0 float64) *Demod {
 // comparison-band distance, timing gain, confidence and lost-block count.
 func (d *Demod) SetLive(p Params) {
 	d.p.PresentDB, d.p.Alpha, d.p.ConfThr, d.p.MaxLost, d.p.TimingMetric = p.PresentDB, p.Alpha, p.ConfThr, p.MaxLost, p.TimingMetric
-	d.p.TimingJumps = p.TimingJumps
+	d.p.TimingJumps, d.p.BitMetric = p.TimingJumps, p.BitMetric
 	if p.PresentOff != d.p.PresentOff {
 		d.p.PresentOff = p.PresentOff
 		d.SetF0(d.f0)
@@ -197,6 +203,10 @@ func (d *Demod) Process(in []complex128) []Symbol {
 		z := yi * cmplx.Conj(d.prev)
 		d.prev = yi
 		d.zbuf = append(d.zbuf, z)
+		// (always kept, so that the bit metric can be switched while running)
+		sn, cs := math.Sincos(2 * math.Pi * math.Mod(float64(d.n)*d.p.ShiftHz/2/fs, 1))
+		d.mbuf = append(d.mbuf, yi*complex(cs, -sn))
+		d.sbuf = append(d.sbuf, yi*complex(cs, sn))
 		d.pin += real(yi)*real(yi) + imag(yi)*imag(yi)
 		d.pref += 0.5 * (real(a[i])*real(a[i]) + imag(a[i])*imag(a[i]) + real(b[i])*real(b[i]) + imag(b[i])*imag(b[i]))
 		f := cmplx.Phase(z) * fs / (2 * math.Pi)
@@ -275,17 +285,47 @@ func (d *Demod) endBlock() {
 }
 
 // windowSum returns the sum of z over [a, b] with linear interpolation of the cumulative sum at the ends.
-func (d *Demod) windowSum(a, b float64) complex128 {
+func (d *Demod) windowSum(a, b float64) complex128 { return winSum(d.zbuf, d.zBase, a, b) }
+
+// winSum adds buf (which starts at absolute index base) over [a, b), with fractional ends.
+func winSum(buf []complex128, base int64, a, b float64) complex128 {
 	ka, kb := int64(math.Floor(a)), int64(math.Floor(b))
 	var s complex128
 	for k := ka; k < kb; k++ {
-		s += d.zbuf[k-d.zBase]
+		s += buf[k-base]
 	}
 	if fb := b - float64(kb); fb > 0 {
-		s += complex(fb, 0) * d.zbuf[kb-d.zBase]
+		s += complex(fb, 0) * buf[kb-base]
 	}
-	s -= complex(a-float64(ka), 0) * d.zbuf[ka-d.zBase]
+	s -= complex(a-float64(ka), 0) * buf[ka-base]
 	return s
+}
+
+// Per-tone noncoherent detection (Params.BitMetric 0), the textbook receiver for FSK with unknown tone phase. The
+// narrow output is moved so that the mark tone sits at 0 Hz, and its complex samples are added up over the bit: the
+// mark adds up, while the space tone, now ShiftHz away, turns 1.7 times in the bit and largely cancels (a filter about
+// 100 Hz wide). The same for the space tone. M and S are the sizes of the two sums. Each is then measured against its
+// own tone's average strength while that tone is sent (avgM, avgS), so that one tone fading relative to the other
+// (selective fading) does not bias the bits, and a bit received in a fade or in noise gives a value near 0 rather
+// than a confident one. See SERVER_DESIGN section 66.
+const (
+	toneAvgRate = 0.04 // per bit: the averages follow over about 25 bits of their tone
+	toneClip    = 1.5  // the soft value is limited to +-1.5 x ShiftHz/2
+)
+
+func (d *Demod) toneSoft(a, b float64) float64 {
+	m := cmplx.Abs(winSum(d.mbuf, d.zBase, a, b))
+	s := cmplx.Abs(winSum(d.sbuf, d.zBase, a, b))
+	if d.avgM == 0 || d.avgS == 0 {
+		d.avgM, d.avgS = m+s, m+s
+	}
+	if m > s {
+		d.avgM += toneAvgRate * (m - d.avgM)
+	} else {
+		d.avgS += toneAvgRate * (s - d.avgS)
+	}
+	h := d.p.ShiftHz / 2
+	return clip(h*(m/d.avgM-s/d.avgS), toneClip*h)
 }
 
 func (d *Demod) emit(flush bool) {
@@ -299,11 +339,16 @@ func (d *Demod) emit(flush bool) {
 		case b <= float64(d.n) && int64(math.Floor(a)) < d.zBase:
 			d.out = append(d.out, Symbol{Center: p.c}) // history already discarded (should not happen): report unlocked
 		case b <= float64(d.n):
-			soft := clip(cmplx.Phase(d.windowSum(a, b))*d.p.Fs/(2*math.Pi), lim)
 			if !p.locked {
-				soft = 0
+				d.out = append(d.out, Symbol{Center: p.c})
+				break
 			}
-			d.out = append(d.out, Symbol{Soft: soft, Locked: p.locked, Center: p.c})
+			freq := clip(cmplx.Phase(d.windowSum(a, b))*d.p.Fs/(2*math.Pi), lim)
+			soft := freq
+			if d.p.BitMetric >= 0 {
+				soft = d.toneSoft(a, b)
+			}
+			d.out = append(d.out, Symbol{Soft: soft, Freq: freq, Locked: p.locked, Center: p.c})
 		case flush:
 			d.out = append(d.out, Symbol{Center: p.c})
 		default:
@@ -341,6 +386,8 @@ func (d *Demod) trim() {
 		}
 		n := int(keep - d.zBase)
 		d.zbuf = append(d.zbuf[:0], d.zbuf[n:]...)
+		d.mbuf = append(d.mbuf[:0], d.mbuf[n:]...)
+		d.sbuf = append(d.sbuf[:0], d.sbuf[n:]...)
 		d.zBase = keep
 	}
 }

@@ -19,7 +19,7 @@ import (
 //	env    magnitude of the channel-filter output
 //	disc   instantaneous frequency (discriminator), Hz from the carrier
 //	hi, lo magnitudes of one-symbol matched filters at the high and low tone
-//	soft   integrate-and-dump value of each symbol (Hz), held over the symbol
+//	soft   soft value of each symbol, held over the symbol (about +-85 for a clean symbol; Hz with bit_metric -1)
 //	bit    +1 / -1 for the decided bit (high tone = +1), 0 when timing is not locked
 type Scope struct {
 	mu    sync.Mutex

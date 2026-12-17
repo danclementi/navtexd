@@ -32,7 +32,7 @@ Status: design notes, partly superseded by `docs/SERVER_DESIGN.md`. Deviations f
 cmd/navtex/          main: flags, wiring, output
 internal/iq/         Source interface, WAV file source, (later) audio/VAC source, ring buffer
 internal/ddc/        NCO mixer, FIR decimator stages, streaming FIR
-internal/fsk/        blanker, presence detector, discriminator, timing loop, integrate-and-dump, carrier tracking
+internal/fsk/        blanker, presence detector, discriminator, per-tone detection, timing loop, integrate-and-dump, carrier tracking
 internal/sitor/      CCIR 476 tables, framing state machine, DX/RX combiner, text decoder
 internal/navtex/     message parser (ZCZC/NNNN, B1..B4), message events
 internal/testvec/    loaders for testdata/ (WAV, JSON, raw binary)

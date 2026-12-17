@@ -48,6 +48,7 @@ func runReceiver(t *testing.T, c rxCase, block int) (*Receiver, []Symbol, float6
 	d := ddc.New(w.SampleRate(), c.chHz-m.CentreHz, ch.Decim)
 	cfg := DefaultReceiverConfig(ch.Fs2)
 	cfg.TimingMetric = -1 // the vectors come from the Python reference, which reads the timing from the discriminator
+	cfg.BitMetric = -1    // and the bits too
 	r := NewReceiver(cfg)
 	var syms []Symbol
 	buf := make([]complex64, block)

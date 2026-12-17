@@ -293,7 +293,7 @@ func (r *Receiver) after(out, syms []Symbol, nbBefore int) []Symbol {
 		r.symIdx++
 		out = append(out, s)
 		if r.haveCarr && s.Locked && idx >= r.ignoreBel {
-			r.ring = append(r.ring, s.Soft)
+			r.ring = append(r.ring, s.Freq) // (the discriminator's frequency, whatever the bit metric)
 			if len(r.ring) > r.cfg.TrackWindow {
 				r.ring = r.ring[1:]
 			}
@@ -311,7 +311,7 @@ func (r *Receiver) after(out, syms []Symbol, nbBefore int) []Symbol {
 	return out
 }
 
-// track nudges f0 so the mark and space soft-symbol clusters are symmetric about zero.
+// track nudges f0 so the mark and space clusters of the symbols' discriminator frequencies are symmetric about zero.
 func (r *Receiver) track() {
 	if len(r.ring) < r.cfg.TrackMinTotal {
 		return
