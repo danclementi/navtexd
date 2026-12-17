@@ -15,8 +15,10 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 
+	"navtex/internal/autocorr"
 	"navtex/internal/config"
 	"navtex/internal/pipeline"
 	"navtex/internal/source"
@@ -149,6 +151,7 @@ type Result struct {
 	Chars      int     `json:"chars"`      // decoded characters, white space not counted
 	Unreadable int     `json:"unreadable"` // of them unreadable ('~', or a figure mark: textmark.IsUnreadable)
 	Messages   int     `json:"messages"`   // complete messages (ZCZC .. NNNN)
+	Words      int     `json:"words"`      // letter-only words of 5..16 letters that are in the maritime vocabulary (autocorr)
 	MessageIDs string  `json:"message_ids,omitempty"`
 	Locked     int64   `json:"locked_symbols"`
 	CarrierS   float64 `json:"carrier_found_s"` // stream time of the first carrier found, -1 = never
@@ -169,6 +172,13 @@ func Run(ctx context.Context, dir string, c Case, base config.Config, extra []st
 // RunWith is Run that can also apply the receiver and decoder settings saved in the clip's .json (saved), so that a
 // recording replays as the live decoder ran it. They come before the case's own sets and the extra ones.
 func RunWith(ctx context.Context, dir string, c Case, base config.Config, extra []string, saved bool) (Result, string, error) {
+	return RunAt(ctx, dir, c, base, extra, saved, 0)
+}
+
+// RunAt is RunWith with the first skip of the recording left out (the decoder starts that much later into the clip, and
+// the clip's start time moves on by as much). Decoding the same clip from a few different starts shows how much of a
+// difference between two runs is the change being measured and how much is where the blocks of the signal chain fall.
+func RunAt(ctx context.Context, dir string, c Case, base config.Config, extra []string, saved bool, skip time.Duration) (Result, string, error) {
 	cfg := base
 	khz, centre := tuning(dir, c)
 	cfg.Input.Source = "file"
@@ -212,10 +222,25 @@ func RunWith(ctx context.Context, dir string, c Case, base config.Config, extra 
 	}
 	defer src.Close()
 
+	start := src.Start
+	if skip > 0 {
+		n := int(skip.Seconds()*src.Source.SampleRate() + 0.5)
+		buf := make([]complex64, 4096)
+		for n > 0 {
+			k, err := src.Source.Read(buf[:min(n, len(buf))])
+			if err != nil {
+				return Result{}, "", fmt.Errorf("%s: skipping %v: %w", c.Name, skip, err)
+			}
+			n -= k
+		}
+		if !start.IsZero() {
+			start = start.Add(skip)
+		}
+	}
 	r := Result{CarrierS: -1, FirstLockS: -1}
 	var text strings.Builder
 	var ids []string
-	sum, err := pipeline.Run(ctx, src.Source, cfg, src.Start, func(e pipeline.Event) {
+	sum, err := pipeline.Run(ctx, src.Source, cfg, start, func(e pipeline.Event) {
 		switch e.Kind {
 		case pipeline.EvText:
 			text.WriteString(e.Text)
@@ -251,6 +276,7 @@ func RunWith(ctx context.Context, dir string, c Case, base config.Config, extra 
 			r.Unreadable++
 		}
 	}
+	r.Words = CountWords(t)
 	h := sha256.Sum256([]byte(t))
 	r.TextHash = hex.EncodeToString(h[:6])
 	r.TextRunes = len([]rune(t))
@@ -404,4 +430,18 @@ func (b Baseline) Save(path string) error {
 		return err
 	}
 	return os.WriteFile(path, append(data, '\n'), 0o644)
+}
+
+var known = autocorr.New() // the maritime vocabulary (the built-in word list; no learned words)
+
+// CountWords counts the letter-only words of 5 to 16 letters in t that are in the maritime vocabulary: a measure of
+// readable text that does not need a reference transcript (the same count as the JNX / YaND comparison).
+func CountWords(t string) int {
+	n := 0
+	for _, w := range strings.FieldsFunc(strings.ToUpper(t), func(r rune) bool { return r < 'A' || r > 'Z' }) {
+		if len(w) >= 5 && len(w) <= 16 && known.Known(w) {
+			n++
+		}
+	}
+	return n
 }

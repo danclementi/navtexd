@@ -163,3 +163,19 @@ func TestRunNoise(t *testing.T) {
 		t.Error("an unknown option was accepted")
 	}
 }
+
+func TestCountWords(t *testing.T) {
+	for _, tc := range []struct {
+		text string
+		want int
+	}{
+		{"", 0},
+		{"BERMUDA ARE ADVISED TO KEEP A MINIMUM", 3}, // BERMUDA ADVISED MINIMUM (short words do not count)
+		{"?34.7$- -43 -$=8'3$ 59 (330 - .8,8.7.", 0}, // the same in figures
+		{"WARNING, warning WARNINGXQZ", 2},           // punctuation and case do not matter; unknown words do not count
+	} {
+		if got := CountWords(tc.text); got != tc.want {
+			t.Errorf("CountWords(%q) = %d, want %d", tc.text, got, tc.want)
+		}
+	}
+}

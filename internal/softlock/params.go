@@ -4,6 +4,7 @@ package softlock
 // change none of them in isolation.
 type Params struct {
 	UnshiftOnLine   bool       // a line end returns to the letters shift (Chinese text); not part of the calibration
+	KeepShift       bool       // as the reference decoder: no return to letters after a fade or on figure marks (fadeUnshift, markUnshift); for the tests
 	ZStar           float64    // lock threshold on the window z-score
 	Window          int        // comparisons in the detection window
 	Gap             float64    // how far the best hypothesis must lead the runner-up, in z

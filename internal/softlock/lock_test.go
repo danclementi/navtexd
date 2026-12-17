@@ -126,7 +126,7 @@ func TestMatchesReferenceLock(t *testing.T) {
 	variants := []struct {
 		name string
 		p    Params
-	}{{"core", CoreParams()}, {"follow", FollowParams()}, {"full", DefaultParams()}}
+	}{{"core", refParams(CoreParams())}, {"follow", refParams(FollowParams())}, {"full", refParams(DefaultParams())}}
 	var chars, releases, switches, ownRel, runDrops, ghostDrops int
 	for _, v := range variants {
 		for _, set := range sets {
@@ -272,4 +272,10 @@ func asReference(r rune) rune {
 		return '~'
 	}
 	return r
+}
+
+// refParams: the reference decoder keeps the shift through fades and figure marks.
+func refParams(p Params) Params {
+	p.KeepShift = true
+	return p
 }

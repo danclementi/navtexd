@@ -694,3 +694,23 @@ From a code review after the v0.12 release.
 - The Review then shows part 1 (part 2 is next); when a selection is being read, the parts take the record's place in it,
   and Undo takes them out again.
 
+## 64. Back to letters after a fade, or at the second figure mark (soft framing)
+
+- The soft lock holds on through a fade or a burst of noise. When the LTRS that ends a number is lost in it, the old
+  shift stays and the rest of the message prints in figures (`#-+-4$97' .-5348-)',` for HAZARDOUS MATERIALS,
+  `clip_20261128T040600Z_ch3_518000Hz`). YaND and JNX do not show this, because they return to letters at every resync.
+- Two rules in the combiner (`internal/softlock/combine.go`), on every channel:
+  - **fade:** two unreadable characters in a row (`~` or the conflict `@`) return to the letters shift (`fadeUnshift`);
+  - **marks:** the second figure mark (D F G H J received in the figures shift, section 56) since the last shift code
+    returns to letters, and that character already prints as its letter (`markUnshift`). The first one still prints as
+    its mark.
+- Measured with `navtexeval -offsets 0,25,50` over the 70 cases: vocabulary words 7218 to 7312, complete messages 369 to
+  372; 29 cases better, none worse. Every lost position, date-time group and NR number was looked at: none was real (they
+  were in noise, or a word now stands against the number). The stricter versions cut real numbers in noise: a reset at
+  a single `~` (`28/00Z` became letters), at the first mark (`281!33 UTC` became `281FEE UTC`). Three marks gained fewer
+  words than two.
+- `softlock.Params.KeepShift` turns both off: the reference decoder (the Python notebook) keeps the shift, and the
+  reference test (`TestMatchesReferenceLock`) sets it. The hard framing is unchanged.
+- The figure marks still matter: a stretch shorter than two marks, or one ended before the next fade, stays in figures,
+  and the reverse box restores it as before.
+

@@ -30,6 +30,28 @@ A case tagged `noise` is a recording without a signal: any text, message or lock
 `worse` and `mixed` show where the text first differs. The exit code is 1 for them (and with `-strict` for `changed`),
 so the harness can gate a commit.
 
+## Several starts (`-offsets`, `-against`)
+
+A small change in where the decoder starts reading can move a case by many characters: starting the same clips 25 ms
+later made 7 cases better and 22 worse with no change of the code (the JNX comparison, December 2026). Judge a change of
+the decoder on several starts:
+
+    navtexeval.exe -offsets 0,25,50 -json ref.json      before the change: the reference
+    navtexeval.exe -offsets 0,25,50 -against ref.json   after it: the same starts, compared with the reference
+
+`-offsets` lists the starts in milliseconds into each clip (the samples before are skipped). With more than one start,
+a start other than 0 or `-against`, each case is decoded from every start and the figures are totals over the starts;
+the comparison is with the `-json` file of the earlier run (made with the same `-offsets`), not with the baseline, and
+`-update` is refused. The table adds **vocabulary words**: letter-only words of 5 to 16 letters that are in the
+autocorrection's vocabulary (`eval.CountWords`, the measure the YaND and JNX comparisons used). A case is better or worse
+when its words move by more than `-tol-words` (2) per start, or its unreadable characters or messages by more than their
+tolerances (scaled by the number of starts); a noise case is worse with any text. `-json` writes the results keyed
+`name@25ms`, `-text` the texts as `name@25ms.txt`. The exit code is 1 when any case is worse or mixed.
+
+Unreadable characters are a weak measure for a change of the shift: a figure mark (`$ ! & # ;`) counts as unreadable, so
+turning noise printed in figures into letters lowers the count without making anything readable. Words and messages are
+the measure there, and the text of every case that moved still has to be read (real numbers must stay numbers).
+
 ## Cases
 
 Every WAV in the clips folder is a case, named like the file. `eval\manifest.json` adds to that:

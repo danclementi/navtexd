@@ -32,7 +32,7 @@ Four channels exist (`extra.*`, SERVER_DESIGN section 33); still to do:
 ## Next (figures marks, SERVER_DESIGN section 56)
 The letters D, F, G, H and J keep a mark (`$ ! & # ;`) in the figures shift on every channel (`internal/textmark`), so that the reverse box restores them; a mark counts as unreadable wherever `~` does.
 - **Later, if wanted:** a mark is a known letter, not an error: the autocorrection could use the letter (reverse the word) instead of a wildcard, and the unreadable counts could report marks apart.
-- **486:** the long body line that stays in the figures shift (cause of record 0x3189); a preview of the decoded Chinese in the reverse box; a real 486 clip with a long figures stretch for the corpus.
+- **486:** the long body line that stays in the figures shift (cause of record 0x3189; the return to letters at the second figure mark, section 64, should now end such a line: the 486 clips gained there, check on a live record); a preview of the decoded Chinese in the reverse box; a real 486 clip with a long figures stretch for the corpus.
 - **424 kHz:** nothing to do for the marks (no shifts); the squares after Accept on Japanese text are not explained yet.
 
 ## Next (Timeline tab, SERVER_DESIGN section 58)

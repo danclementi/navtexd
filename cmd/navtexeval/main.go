@@ -20,9 +20,11 @@ import (
 	"path/filepath"
 	"runtime"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"text/tabwriter"
+	"time"
 
 	"navtex/internal/config"
 	"navtex/internal/eval"
@@ -50,6 +52,9 @@ func main() {
 		tolLock = flag.Float64("tol-lock", eval.DefaultTolerance.LockS, "seconds the first lock may differ by")
 		tolUnl  = flag.Int("tol-unlocks", eval.DefaultTolerance.Unlocks, "unlocks a result may differ by")
 		saved   = flag.Bool("saved", false, "apply the receiver and decoder settings saved in each clip's .json, as the live decoder ran (not with -update)")
+		offsets = flag.String("offsets", "0", "decode every case from these starts, in milliseconds into the clip (e.g. 0,25,50); with more than one, or with -against, the figures are totals over the starts")
+		against = flag.String("against", "", "compare with the -json file of an earlier run (with the same -offsets) instead of the baseline")
+		tolW    = flag.Int("tol-words", 2, "vocabulary words a case may differ by, per start, before it counts as better or worse (with -offsets / -against)")
 		sets    setFlags
 	)
 	flag.Var(&sets, "set", "option=value applied to every case (repeatable), as for navtex -set")
@@ -63,6 +68,19 @@ func main() {
 
 	if *update && *saved {
 		fatal(fmt.Errorf("-update with -saved would store a baseline that is not the program's own settings"))
+	}
+
+	var offs []time.Duration
+	for _, f := range strings.Split(*offsets, ",") {
+		ms, err := strconv.ParseFloat(strings.TrimSpace(f), 64)
+		if err != nil || ms < 0 {
+			fatal(fmt.Errorf("-offsets: %q is not a number of milliseconds", f))
+		}
+		offs = append(offs, time.Duration(ms*float64(time.Millisecond)))
+	}
+	multi := len(offs) > 1 || offs[0] != 0 || *against != ""
+	if multi && *update {
+		fatal(fmt.Errorf("-update stores the baseline, which is decoded from the start of each clip: not with -offsets or -against"))
 	}
 
 	man, err := eval.LoadManifest(filepath.Join(*dir, "manifest.json"))
@@ -98,6 +116,9 @@ func main() {
 			fmt.Printf("%-40s %s %v %v\n", c.Name, c.Clip, c.Sets, c.Tags)
 		}
 		return
+	}
+	if multi {
+		os.Exit(runOffsets(cases, offs, *clips, *jobs, sets, *saved, *against, *jsonOut, *textDir, *tolBad, *tolW))
 	}
 	base, err := eval.LoadBaseline(filepath.Join(*dir, "baseline.json"))
 	if err != nil {
