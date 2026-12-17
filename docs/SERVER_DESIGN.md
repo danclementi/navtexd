@@ -714,3 +714,25 @@ From a code review after the v0.12 release.
 - The figure marks still matter: a stretch shorter than two marks, or one ended before the next fade, stays in figures,
   and the reverse box restores it as before.
 
+## 65. Timing jumps between messages (`receiver.demod.timing_jumps`)
+
+- A Japanese station on 518 kHz (`clip_20261207T204933Z_ch2_518000Hz`) starts each message with new bit timing. GA83
+  follows GA85 after a few seconds of steady carrier; its timing is about a quarter of a bit from GA85's and slides by
+  more within a second and a half. The tracker (`internal/fsk/demod.go`: 1 s blocks, gain 0.4) needs several seconds to
+  follow, so the header was lost (`OKOUQZF~Y=!~@100 UTC DEC 26` for `ZCZC GA83` / `072100 UTC DEC 26`). YaND and JNX
+  resynchronise within a fraction of a second and print it.
+- 25-symbol timing blocks decode the header; they were mixed over the corpus as a global setting (the JNX handoff:
+  `timing_block_symbols=50` 20 better / 18 worse), as was a higher gain.
+- **Two resolutions.** Each block is also read in quarters. A quarter is a jump when its own timing is more than 0.1
+  symbol from the tracker's and its confidence is at least 0.03 (the block needs `timing_confidence`, 0.015). A jump
+  that agrees within 0.075 symbol with a neighbouring quarter that is also a jump (the previous block's last quarter
+  counts) is decoded with its own timing. When the block's last quarter is one, the tracker takes it at once. A lone
+  quarter in noise moves nothing; everything else is the tracker as before.
+- **Measured** with `navtexeval` (70 cases), two sets of three starts against the code without it: 0/25/50 ms words
+  7312 to 7332, complete messages 372 to 375, unreadable 17581 to 17331; 75/100/125 ms words 7303 to 7325, messages 370
+  to 371, unreadable 17749 to 17676. GA83's header is recovered from all six starts. Per-case verdicts are mostly noise
+  here: the same code started 5 ms later gives 13 better / 12 worse, words +-10, messages +-1, unreadable +-34 for
+  three starts; the totals move the same way in both sets, well beyond that. Thresholds 0.1 / 0.125 / 0.15 symbol gave
+  much the same totals.
+- `receiver.demod.timing_jumps=false` gives the old decoding exactly (70 same).
+

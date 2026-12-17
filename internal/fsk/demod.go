@@ -19,12 +19,13 @@ type Params struct {
 	Alpha        float64 `json:"timing_gain" doc:"Gain of the first-order symbol-timing tracker (0..1)"`
 	ConfThr      float64 `json:"timing_confidence" doc:"Timing confidence needed to lock and stay locked"`
 	MaxLost      int     `json:"timing_lost_blocks" doc:"Consecutive bad blocks before timing lock is dropped"`
+	TimingJumps  bool    `json:"timing_jumps" doc:"Also read the timing of each quarter of a timing block, and follow a jump at once when two neighbouring quarters agree on it (a station that starts its next message with new bit timing: the header is otherwise lost while the 1 s tracker catches up)"`
 	TimingMetric int     `json:"timing_metric" doc:"Where the symbol timing is read from: 0 = the energy in the mark and space tone bands (the default); -1 = the discriminator of the signal around the carrier (the original method of the Python reference)"`
 }
 
 func DefaultParams(fs float64) Params {
 	return Params{Fs: fs, Baud: 100, ShiftHz: 170, NarrowCutoff: 170, PresentDB: 1.5, PresentOff: 350,
-		BlkSyms: 100, Alpha: 0.4, ConfThr: 0.015, MaxLost: 3}
+		BlkSyms: 100, Alpha: 0.4, ConfThr: 0.015, MaxLost: 3, TimingJumps: true}
 }
 
 // Symbol is one integrate-and-dump result. Soft is in Hz (+ = higher tone), 0 when not Locked.
@@ -84,6 +85,9 @@ type Demod struct {
 	block            int64 // current timing block
 	edgeEnd          int64 // sample index at which the current block ends
 	zc               complex128
+	zq               [nQ]complex128 // zc and su of each quarter of the block (TimingJumps)
+	suq              [nQ]float64
+	prevQ            jumpCand // the previous block's last quarter (its e is an absolute timing here)
 	su, pin, pref    float64
 	trkLocked        bool
 	trkD             float64
@@ -125,6 +129,7 @@ func NewDemod(p Params, f0 float64) *Demod {
 // comparison-band distance, timing gain, confidence and lost-block count.
 func (d *Demod) SetLive(p Params) {
 	d.p.PresentDB, d.p.Alpha, d.p.ConfThr, d.p.MaxLost, d.p.TimingMetric = p.PresentDB, p.Alpha, p.ConfThr, p.MaxLost, p.TimingMetric
+	d.p.TimingJumps = p.TimingJumps
 	if p.PresentOff != d.p.PresentOff {
 		d.p.PresentOff = p.PresentOff
 		d.SetF0(d.f0)
@@ -206,6 +211,12 @@ func (d *Demod) Process(in []complex128) []Symbol {
 		ph := -2 * math.Pi * math.Mod(float64(d.n), d.sps) / d.sps
 		d.zc += complex(u*math.Cos(ph), u*math.Sin(ph))
 		d.su += u
+		if d.p.TimingJumps {
+			start := int64(math.RoundToEven(float64(d.block) * d.blkLen))
+			q := min(int(int64(nQ)*(d.n-start)/(d.edgeEnd-start)), nQ-1)
+			d.zq[q] += complex(u*math.Cos(ph), u*math.Sin(ph))
+			d.suq[q] += u
+		}
 		d.n++
 		if d.n == d.edgeEnd {
 			d.endBlock()
@@ -243,9 +254,21 @@ func (d *Demod) endBlock() {
 	d.Conf = append(d.Conf, conf)
 	d.Present = append(d.Present, present)
 	d.BlockLocked = append(d.BlockLocked, d.trkLocked)
-	for m := d.block * int64(p.BlkSyms); m < (d.block+1)*int64(p.BlkSyms); m++ {
-		d.pend = append(d.pend, pending{c: float64(m)*d.sps + d.trkD, locked: d.trkLocked})
+	var qd [nQ]float64 // the timing of each quarter: the tracker's, unless the quarter shows a jump
+	for q := range qd {
+		qd[q] = d.trkD
 	}
+	if p.TimingJumps && d.trkLocked {
+		d.quarterJumps(&qd)
+	} else {
+		d.prevQ.ok = false
+	}
+	per := max(int64(p.BlkSyms)/nQ, 1)
+	for m := d.block * int64(p.BlkSyms); m < (d.block+1)*int64(p.BlkSyms); m++ {
+		q := min(int((m-d.block*int64(p.BlkSyms))/per), nQ-1)
+		d.pend = append(d.pend, pending{c: float64(m)*d.sps + qd[q], locked: d.trkLocked})
+	}
+	d.zq, d.suq = [nQ]complex128{}, [nQ]float64{}
 	d.block++
 	d.edgeEnd = int64(math.RoundToEven(float64(d.block+1) * d.blkLen))
 	d.zc, d.su, d.pin, d.pref = 0, 0, 0, 0
@@ -319,5 +342,62 @@ func (d *Demod) trim() {
 		n := int(keep - d.zBase)
 		d.zbuf = append(d.zbuf[:0], d.zbuf[n:]...)
 		d.zBase = keep
+	}
+}
+
+// Timing jumps (Params.TimingJumps). Some stations start each message with new bit timing (seen: a Japanese station
+// on 518 kHz, GA83 right after GA85: about a quarter of a bit at once, then sliding by more within a second and a half).
+// The tracker averages 1 s blocks with gain 0.4 and needs several seconds to follow; the header goes in the meantime.
+// Every block is therefore also read in quarters. A quarter whose own timing is more than jumpMin from the tracker's,
+// with a confidence of at least jumpConf, and that agrees within jumpAgree with a neighbouring quarter that does the
+// same (the previous block's last quarter counts), is decoded with its own timing; when the block's last quarter is such a
+// jump the tracker takes it at once. A single quarter in noise never moves anything. Measured with navtexeval from six
+// starts: the header of GA83 is recovered from every start; words, complete messages and unreadable characters all
+// improve in both halves of the starts (SERVER_DESIGN section 65).
+const (
+	nQ        = 4     // quarters of a timing block
+	jumpMin   = 0.1   // symbols: smaller differences are left to the tracker
+	jumpAgree = 0.075 // symbols: how close two neighbouring quarters must be
+	jumpConf  = 0.03  // confidence of a quarter (the block's needs ConfThr, 0.015 by default)
+)
+
+type jumpCand struct {
+	ok bool
+	e  float64 // samples from the tracker's timing
+}
+
+func (d *Demod) quarterJumps(qd *[nQ]float64) {
+	wrap := func(e float64) float64 {
+		e += d.sps / 2
+		return e - d.sps*math.Floor(e/d.sps) - d.sps/2
+	}
+	minE, agreeTol := jumpMin*d.sps, jumpAgree*d.sps
+	var c [nQ + 1]jumpCand // c[0] is the previous block's last quarter
+	if d.prevQ.ok {
+		e := wrap(d.prevQ.e - d.trkD)
+		c[0] = jumpCand{math.Abs(e) > minE, e}
+	}
+	for q := 0; q < nQ; q++ {
+		conf := cmplx.Abs(d.zq[q]) / (d.suq[q] + 1e-12)
+		x := -cmplx.Phase(d.zq[q]) / (2 * math.Pi) * d.sps
+		if d.ToneTiming() {
+			x += d.toneShift
+		}
+		e := wrap(x - d.trkD)
+		c[q+1] = jumpCand{conf >= jumpConf && math.Abs(e) > minE, e}
+	}
+	agree := func(a, b jumpCand) bool { return a.ok && b.ok && math.Abs(a.e-b.e) <= agreeTol }
+	took := false
+	for q := 1; q <= nQ; q++ {
+		if agree(c[q], c[q-1]) || (q < nQ && agree(c[q], c[q+1])) {
+			qd[q-1] = d.trkD + c[q].e
+			took = q == nQ
+		}
+	}
+	last := c[nQ]
+	d.prevQ = jumpCand{last.ok, d.trkD + last.e}
+	if took {
+		d.trkD += last.e
+		d.prevQ.ok = false
 	}
 }
