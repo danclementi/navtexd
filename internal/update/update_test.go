@@ -221,3 +221,31 @@ func TestSettingsBackupAndRestore(t *testing.T) {
 		t.Error("restored settings that were never saved")
 	}
 }
+
+// The kept program may still be running (Windows: the placeholder that waits for the program it started), so it cannot
+// be deleted: Install moves it aside, and Leftovers removes it later. A non-empty folder stands in for the locked file.
+func TestInstallWhileKeptProgramIsBusy(t *testing.T) {
+	dir := t.TempDir()
+	exe := filepath.Join(dir, "navtexd.exe")
+	os.WriteFile(exe, []byte("v0.13"), 0o755)
+	os.MkdirAll(filepath.Join(Previous(exe), "busy"), 0o755)
+	if err := Install(exe, []byte("v0.14"), "0.13"); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(exe); string(b) != "v0.14" {
+		t.Fatalf("program: %q", b)
+	}
+	if b, _ := os.ReadFile(Previous(exe)); string(b) != "v0.13" {
+		t.Fatalf("kept: %q", b)
+	}
+	aside, _ := filepath.Glob(exe + ".old-*")
+	if len(aside) != 1 {
+		t.Fatalf("moved aside: %v", aside)
+	}
+	os.RemoveAll(filepath.Join(aside[0], "busy")) // (no longer running)
+	os.WriteFile(exe+".new", []byte("half"), 0o644)
+	Leftovers(exe)
+	if left, _ := filepath.Glob(filepath.Join(dir, "*")); len(left) != 3 { // navtexd.exe, .old, .old.version
+		t.Errorf("left: %v", left)
+	}
+}

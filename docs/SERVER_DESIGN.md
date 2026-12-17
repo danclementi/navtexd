@@ -622,8 +622,14 @@ From a code review after the v0.12 release.
   writable; otherwise the box says why.
 - **Restart.** The server calls `Restart`: main stops as on Ctrl-C (channels, store, data-folder lock, browsers told
   "navtexd is restarting as v<V>") and its first-registered deferred function starts the program again with the same
-  arguments: `exec` in place on Linux/macOS (same process id, so systemd notices nothing), a new process in the same
-  console on Windows. The program path is taken at startup, because after the rename the system reports `<exe>.old`.
+  arguments: `exec` in place on Linux/macOS (same process id, so systemd notices nothing). Windows has no exec: the old
+  process starts the new one in the same console and **waits for it**, then ends with its exit code. (v0.13 as first
+  published ended at once; the shell that had started it, Command Prompt or PowerShell, then took the console back, so
+  Ctrl-C and typed commands went to the shell and the new navtexd could only be stopped in Task Manager.) The waiting
+  process has already released the data folder, the database and the web port; it catches Ctrl-C, Ctrl-Break and close
+  (doing nothing: a Go program on Windows that merely ignores Ctrl-C is ended by it) and ends when the new one has. It
+  runs from `<exe>.old`, which Windows will not delete while it runs, so the next upgrade renames a kept program it cannot
+  delete to `<exe>.old-<time>`, and `update.Leftovers` removes such files (and an unfinished `<exe>.new`) at a later start. The program path is taken at startup, because after the rename the system reports `<exe>.old`.
   `NAVTEXD_RESTARTED` keeps it from opening another browser tab. A page whose reconnect `hello` carries another version
   reloads itself.
 - **Going back** (`POST /api/update/rollback`, or `navtexd -rollback` when the new version does not start): restore the

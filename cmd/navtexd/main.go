@@ -224,6 +224,9 @@ func main() {
 
 	var restarting atomic.Bool
 	exe := programFile()
+	if exe != "" {
+		update.Leftovers(exe) // (programs kept by earlier upgrades that were still running then)
+	}
 	defer func() { // (registered first, so it runs last: after the data folder is released)
 		if restarting.Load() {
 			restart(exe)

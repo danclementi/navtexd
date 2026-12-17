@@ -16,6 +16,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"os"
 	"path"
@@ -278,7 +279,12 @@ func Install(exe string, prog []byte, running string) error {
 		f.Close()
 	}
 	old := Previous(exe)
-	os.Remove(old)
+	if err := os.Remove(old); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		// On Windows the program kept from the last upgrade may still be running (it waits there for the program it
+		// started, restart_windows.go), and a running program's file cannot be deleted, only renamed: move it aside.
+		// Leftovers removes it at a later start.
+		os.Rename(old, old+"-"+time.Now().UTC().Format("20060102T150405.000"))
+	}
 	if err := os.Rename(exe, old); err != nil {
 		os.Remove(tmp)
 		return fmt.Errorf("the running program cannot be moved aside: %v", err)
@@ -289,6 +295,15 @@ func Install(exe string, prog []byte, running string) error {
 		return fmt.Errorf("the new program cannot be put in place: %v", err)
 	}
 	return os.WriteFile(PreviousVersion(exe), []byte(running+"\n"), 0o644)
+}
+
+// Leftovers removes what earlier upgrades could not: kept programs moved aside while they were still running
+// (exe.old-<time>) and an unfinished download (exe.new). A file still in use stays for the next time.
+func Leftovers(exe string) {
+	m, _ := filepath.Glob(exe + ".old-*")
+	for _, f := range append(m, exe+".new") {
+		os.Remove(f)
+	}
 }
 
 // Rollback puts the kept program back in place of exe; the one that was in place is kept in its stead (so the upgrade can
