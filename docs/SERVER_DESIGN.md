@@ -774,3 +774,39 @@ From a code review after the v0.12 release.
 - `bit_metric = -1` gives the old decoding exactly (70 same); the tests against the Python reference set it. Live
   option (no restart).
 
+
+## 67. MCP server for AI assistants, stage 1: read tools (`/mcp`)
+
+Design and later stages: `docs/MCP_DESIGN.md`. Help page: `web/docs/assistants.html`.
+
+- **Code** in `internal/server`: `mcp.go` (the SDK server, the `/mcp` handler, token check, per-token call limit, the
+  instructions text), `mcptools.go` (the read tools), `mcptokens.go` (token file and the admin API). The official Go SDK
+  `github.com/modelcontextprotocol/go-sdk` v1.7.0 (needs Go 1.25+; we build with 1.26), vendored.
+- **Transport**: streamable HTTP, stateless, JSON answers (no SSE stream, no sessions). `/mcp` is registered for GET,
+  POST and DELETE on both listeners; it answers only when `server.mcp_enabled` is on, and on the tunnel listener only
+  when `server.mcp_tunnel` is on too, else 404 as if it did not exist. The SDK's localhost protection is off (cloudflared
+  delivers tunnel requests on 127.0.0.1 with the public host name); the tokens protect instead, with Go's
+  `CrossOriginProtection` against browser pages posting to it. The browser rules (local network = admin, tunnel =
+  viewer) do not apply to `/mcp`.
+- **Tokens** (`navtexd_mcp_tokens.json` in the data folder, mode 0600): `nxd_` + 30 random bytes in base32. The file keeps
+  id, name (1-40 characters, unique ignoring case), SHA-256 of the token, scopes (`read`, `write`, `stations`; every
+  token reads), made, last used (saved at most once a minute), optional expiry, origin. A file that cannot be read
+  accepts no token and is never replaced by an empty list. Admin API: `GET/POST /api/mcp/tokens`,
+  `DELETE /api/mcp/tokens/{id}`; the token is returned once by the POST. Made and revoked tokens go to the system log.
+- **Limit**: `server.mcp_rate_calls` (60) tool calls per minute per token (token bucket); beyond it the call returns an
+  error that says so. Live options (`server.mcp_` in liveFields).
+- **Tools** (all `read`, annotated read-only, idempotent, closed-world): filter_presets, log_search, log_get, log_stats,
+  stations_find, schedule_at, status, receiver_info, resolve_time, report_orders, report_build. A preset is turned into
+  the Log's query exactly as log.js does (`presetValues`, the same as `stamp()`/`params()`), then fields given override
+  it, then `logFilterZ` resolves relative times at call time. Distances are shown (the token is the administrator's
+  grant). Errors are tool results (`isError`) with a sentence the assistant can act on.
+- **Store filter**: `store.Filter` gained `B2s`, `Serial` and `StationIDs`, in SQL and in `match`, so paging and totals
+  stay exact.
+- **Report**: `reportText` was split into the handler and `reportTextFor(ids, sort, info, comments, dist)`;
+  `reportRecordsBy` takes the sort spec. report_build gives the same bytes as the Report tab (checked on a live server).
+- **Options page**: *Options › Assistants* shows the three `server.mcp_*` options (grouped there by `gkey`) and the token
+  manager (`assistants.js`): name, scopes, expiry, Make token; the new token appears in a box that is always there (no
+  layout shift) with Copy, and stays shown when the Options tab is rebuilt until the page is reloaded.
+- **Tests**: `mcp_test.go` connects the SDK client over HTTP: disabled 404, no or wrong token 401, tokens only from the
+  local network, tunnel switch, the 11 tools, presets by number and name with overrides, B2/serial filters, grouping,
+  time resolution, report, rate limit, revocation; the token file (scopes ordered, expiry, unreadable file).

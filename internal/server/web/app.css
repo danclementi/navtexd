@@ -138,6 +138,13 @@ pre.tallpre { height: 520px; }
 details.grp, #opt-form details { border: 1px solid var(--line); border-radius: 8px; margin: 0 0 10px; padding: 4px 12px; }
 #opt-form summary { font-weight: 600; cursor: pointer; padding: 4px 0; }
 .sellog { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 0 16px; max-height: 360px; overflow: auto; border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; margin: 6px 0; }
+.aistate { min-height: 1.4em; margin: 4px 0; }
+.aimake { flex-wrap: wrap; }
+.aimake input[type=text] { width: 16em; }
+.aitok { width: 34em; max-width: 100%; font: 12px var(--mono, monospace); }
+.aimsg { display: inline-block; min-width: 20em; }
+.aitab { border-collapse: collapse; margin-top: 8px; font-size: 13px; }
+.aitab th, .aitab td { text-align: left; padding: 3px 12px 3px 0; white-space: nowrap; }
 .sellog label { display: flex; gap: 6px; font: 12px var(--font); white-space: nowrap; }
 
 .subtabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 10px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }

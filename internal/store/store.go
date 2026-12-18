@@ -657,6 +657,35 @@ func (f Filter) where(trash bool) (string, []any) {
 			add("b1 IN ("+placeholders(len(in))+")", in...)
 		}
 	}
+	if f.B2s != nil {
+		var in []any
+		for k, v := range f.B2s {
+			if v {
+				in = append(in, k)
+			}
+		}
+		if len(in) == 0 {
+			add("0")
+		} else {
+			add("b2 IN ("+placeholders(len(in))+")", in...)
+		}
+	}
+	if f.Serial != "" {
+		add("serial = ?", f.Serial)
+	}
+	if f.StationIDs != nil {
+		var in []any
+		for k, v := range f.StationIDs {
+			if v {
+				in = append(in, k)
+			}
+		}
+		if len(in) == 0 {
+			add("0")
+		} else {
+			add("station_id IN ("+placeholders(len(in))+")", in...)
+		}
+	}
 	if f.OmitUnid {
 		add("station_id != 0")
 	}

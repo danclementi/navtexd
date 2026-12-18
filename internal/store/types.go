@@ -133,6 +133,9 @@ type Filter struct {
 	B1s          map[string]bool // nil = any; else only these ID letters
 	Rcvs         map[int]bool    // nil = any; else only these decoding channels (1 = the first)
 	Kinds        map[string]bool // nil = any; else only these kinds (message, incomplete, fragment)
+	B2s          map[string]bool // nil = any; else only these subject letters
+	Serial       string          // "" = any; else only this message number (two digits)
+	StationIDs   map[int]bool    // nil = any; else only records named for these stations (their place in the table)
 	OmitUnid     bool            // leave out records without a station
 	Text         string          // case-insensitive substring of the text
 	From, To     time.Time
@@ -164,6 +167,12 @@ func (f Filter) match(r *Record) bool {
 	case f.Rcvs != nil && !f.Rcvs[r.Rcv+1]:
 		return false
 	case f.Kinds != nil && !f.Kinds[r.Kind]:
+		return false
+	case f.B2s != nil && !f.B2s[r.B2]:
+		return false
+	case f.Serial != "" && r.Serial != f.Serial:
+		return false
+	case f.StationIDs != nil && !f.StationIDs[r.StationID]:
 		return false
 	case f.OmitUnid && r.StationID == 0:
 		return false

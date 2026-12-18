@@ -166,6 +166,11 @@ func (s *Server) reportKey(key string, rec store.Record) sortKey {
 // reportRecords returns the stored records for ids, once each (IDs that no longer exist are dropped), in the order of
 // report.sort; records that are level on every chosen key are in time order.
 func (s *Server) reportRecords(ids []int64) reportSorted {
+	return s.reportRecordsBy(ids, s.run.Config().Report.Sort)
+}
+
+// reportRecordsBy is reportRecords in the order sortSpec (a report.sort value; an invalid one gives time order).
+func (s *Server) reportRecordsBy(ids []int64, sortSpec string) reportSorted {
 	seen := map[int64]bool{}
 	var out reportSorted
 	for _, n := range ids {
@@ -177,7 +182,7 @@ func (s *Server) reportRecords(ids []int64) reportSorted {
 			out.recs = append(out.recs, rec)
 		}
 	}
-	levels, _ := config.ParseReportSort(s.run.Config().Report.Sort) // (checked when it was set)
+	levels, _ := config.ParseReportSort(sortSpec) // (checked when it was set)
 	return sortReport(out.recs, levels, s.reportKey)
 }
 
@@ -293,14 +298,27 @@ func (s *Server) reportText(w http.ResponseWriter, r *http.Request, id Identity)
 	if !ok {
 		return
 	}
-	sorted := s.reportRecords(q.IDs)
+	info := ""
+	if id.Role != Admin {
+		info = "none"
+	} else {
+		info = q.Info
+	}
+	text := s.reportTextFor(q.IDs, s.run.Config().Report.Sort, info, q.Comments == nil || *q.Comments, s.withDist(id))
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Write([]byte(text))
+}
+
+// reportTextFor builds the report of the records ids in the order sortSpec. info "header" or "footer" puts the operator's
+// personal information there (only for administrators and assistants with a token); comments leaves the records' comments
+// in; dist shows distances.
+func (s *Server) reportTextFor(ids []int64, sortSpec, mode string, comments, dist bool) string {
+	sorted := s.reportRecordsBy(ids, sortSpec)
 	recs := sorted.recs
 	info := ""
-	if mode := q.Info; id.Role == Admin && (mode == "header" || mode == "footer") {
+	if mode == "header" || mode == "footer" {
 		info = strings.TrimSpace(s.run.Config().Operator.Info)
 	}
-	mode := q.Info
-	dist := s.withDist(id)
 	// NavtexDX layout: a summary table, then "RAW LOG" with every message in full. CR LF line ends, as in the sample.
 	var b strings.Builder
 	put := func(f string, a ...any) { fmt.Fprintf(&b, f+"\r\n", a...) }
@@ -326,7 +344,7 @@ func (s *Server) reportText(w http.ResponseWriter, r *http.Request, id Identity)
 			km = fmt.Sprintf("%.0f", rec.DistanceKm)
 		}
 		comment := rec.Comment
-		if q.Comments != nil && !*q.Comments {
+		if !comments {
 			comment = ""
 		}
 		rows[i] = reportRow{when: rec.Received, khz: store.FormatKHz(rec.Channel), id: fmt.Sprintf("$%02d%s", rec.NavArea, b1), call: call, station: name, dist: km, comment: comment}
@@ -375,6 +393,5 @@ func (s *Server) reportText(w http.ResponseWriter, r *http.Request, id Identity)
 		put("")
 	}
 	put("  ")
-	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-	w.Write([]byte(b.String()))
+	return b.String()
 }

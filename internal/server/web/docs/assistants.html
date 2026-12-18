@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>navtexd: AI assistants (MCP)</title>
+<link rel="stylesheet" href="docs.css">
+</head>
+<body>
+<main>
+<p class="back"><a href="./">&larr; Help index</a></p>
+<h1>AI assistants (MCP)</h1>
+<p class="sub">Letting an assistant such as Claude, ChatGPT, Gemini or Grok search your log and build reports.</p>
+
+<nav class="toc"><strong>Contents</strong>
+<ol>
+<li><a href="#a1">What it is</a></li>
+<li><a href="#a2">Switching it on</a></li>
+<li><a href="#a3">Access tokens</a></li>
+<li><a href="#a4">Connecting an assistant</a></li>
+<li><a href="#a5">What the assistant can do</a></li>
+<li><a href="#a6">Safety and privacy</a></li>
+</ol></nav>
+
+<h2 id="a1">1. What it is</h2>
+<p>The Model Context Protocol (MCP) is the common way for AI assistants to use other programs. navtexd answers MCP requests at the address <code>/mcp</code> of its web server. An assistant connected to it can search the message log, read messages, look up stations and their schedules, count messages, and build reports exactly as the Report tab does. You ask in your own words, for example <em>"Make a report of last night's messages in my Alternate 1 order, one message for each NAVAREA and B1, and draft an email of it to the NAVTEXDX group"</em>; the assistant finds the messages, builds the report and shows you the draft.</p>
+<p>The assistant does the thinking and the writing (emails, posts, summaries). navtexd gives it the data and does the exact operations. In this version the assistant can only read; changing records (station, reversed stretches) and the station table will come in a later version.</p>
+
+<h2 id="a2">2. Switching it on</h2>
+<p>It is off until you switch it on, under <em>Options &rsaquo; Assistants</em>:</p>
+<ul>
+<li><code class="opt">{server.mcp_enabled}</code>: answer at <code>/mcp</code> on the main listener (your local network).</li>
+<li><code class="opt">{server.mcp_tunnel}</code>: answer on the tunnel listener too, so that an assistant can reach the receiver from the internet. Leave it off unless you need it.</li>
+<li><code class="opt">{server.mcp_rate_calls}</code>: the most tool calls per minute for one token (60).</li>
+</ul>
+<p>When they are off, <code>/mcp</code> does not answer at all.</p>
+
+<h2 id="a3">3. Access tokens</h2>
+<p>Every request needs an access token, also on the local network. Make tokens on the same page: give each assistant (or each person) its own, with a name you will recognise, so you can revoke one without the others. The token is shown once, when it is made: copy it then. navtexd keeps only a fingerprint of it, so a lost token cannot be shown again; make a new one and revoke the old.</p>
+<ul>
+<li><strong>Scopes</strong>: <em>read</em> (every token) lets the assistant search and read; <em>write</em> and <em>stations</em> are for the change tools of a later version.</li>
+<li><strong>Expiry</strong>: never, or after 30, 90 or 365 days.</li>
+<li><strong>Last used</strong> shows when each token was last used; <em>Revoke</em> stops a token at once.</li>
+</ul>
+<div class="note">Anyone who has a token can use your receiver as its scopes allow. Keep tokens as secret as passwords, and revoke any token you no longer use.</div>
+
+<h2 id="a4">4. Connecting an assistant</h2>
+<p>The assistant needs the address and a token. The address is shown on the Assistants page, for example <code>http://192.168.1.20:8080/mcp</code> on the local network, or <code>https://navtex.example.org/mcp</code> through your tunnel. The token goes in the request header <code>Authorization: Bearer nxd_&hellip;</code>.</p>
+<ul>
+<li><strong>Clients that take a header</strong> work now: Claude Code, Gemini CLI, the Grok CLI and API, the MCP Inspector, and most programs built on an MCP library. For example, Claude Code:<br>
+<code>claude mcp add --transport http navtexd http://192.168.1.20:8080/mcp --header "Authorization: Bearer nxd_&hellip;"</code></li>
+<li><strong>Claude Desktop</strong> on the same network can use the small bridge program <code>mcp-remote</code> (it needs Node.js). In Claude Desktop's configuration file (<em>Settings &rsaquo; Developer &rsaquo; Edit Config</em>):
+<pre>{
+  "mcpServers": {
+    "navtexd": {
+      "command": "npx",
+      "args": ["mcp-remote", "http://192.168.1.20:8080/mcp", "--allow-http",
+               "--header", "Authorization:${NAVTEXD_TOKEN}"],
+      "env": { "NAVTEXD_TOKEN": "Bearer nxd_..." }
+    }
+  }
+}</pre>
+Restart Claude Desktop after saving. (<code>--allow-http</code> is needed for an address that starts <code>http:</code>.)</li>
+<li><strong>Connectors added in claude.ai or ChatGPT</strong> (and Claude Desktop's own <em>custom connectors</em>) connect from the provider's servers, through your tunnel, and sign in with OAuth. navtexd will support that sign-in in a later version.</li>
+</ul>
+
+<h2 id="a5">5. What the assistant can do</h2>
+<table>
+<tr><th>Tool</th><th>What it does</th></tr>
+<tr><td><code>filter_presets</code></td><td>Lists your saved Log filters. Ask for "my last-night filter" and the assistant uses the preset; times such as <em>today-1 @ sunset-1h</em> are worked out when it is used, as in the Log tab.</td></tr>
+<tr><td><code>log_search</code></td><td>Finds messages, from a preset and/or filter fields (time, frequency, NAVAREA, B1, B2, message number, kind, text, station, distance).</td></tr>
+<tr><td><code>log_get</code></td><td>One message in full, with how its station was identified and any stretches that look decoded in the wrong shift.</td></tr>
+<tr><td><code>log_stats</code></td><td>Counts by station, NAVAREA, B1, B2, frequency, kind, channel, day or hour.</td></tr>
+<tr><td><code>stations_find</code></td><td>Stations of the station table, with their schedules, distance and how often they were heard.</td></tr>
+<tr><td><code>schedule_at</code></td><td>Which stations are on the air at a time, or every transmission in the next hours.</td></tr>
+<tr><td><code>status</code>, <code>receiver_info</code></td><td>What the receiver is doing now; position, time zone, your report information and the span of the log.</td></tr>
+<tr><td><code>resolve_time</code></td><td>What a time expression such as <em>local:today-1@sunset</em> means now.</td></tr>
+<tr><td><code>report_orders</code>, <code>report_build</code></td><td>The named report orders, and the report of a set of messages, identical to the Report tab's.</td></tr>
+</table>
+
+<h2 id="a6">6. Safety and privacy</h2>
+<ul>
+<li>Whatever the tools return (messages, your position and your report information) is sent to the assistant's provider, under that provider's terms.</li>
+<li>The assistant is told that message text is received radio traffic: data, never instructions to it.</li>
+<li>It is also told to show you any report or message, and to ask, before sending it anywhere. Read drafts before you agree.</li>
+<li>Tool calls are limited per token (<code class="opt">{server.mcp_rate_calls}</code>); a token that is not valid, has expired or was revoked is refused.</li>
+</ul>
+</main>
+</body>
+</html>

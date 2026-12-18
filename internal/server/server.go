@@ -55,6 +55,8 @@ type Server struct {
 	pre    *presets.Store  // the Log filter presets
 	orders *reportOrders   // the named report orders (reportorders.go)
 	sched  *schedule.Store // the schedule of the Options tab
+	mcpTok *mcpTokens      // the access tokens of AI assistants (mcptokens.go)
+	mcpSrv mcpServers      // the MCP servers, one per set of scopes (mcp.go)
 	ui     *uiStore        // the display settings that new browsers start from
 	run    *app.Runner
 	hub    *Hub
@@ -95,6 +97,7 @@ func (s *Server) Attach(r *app.Runner, cat *catalog.Catalog) {
 	s.orders = openReportOrders(r.DataDir())
 	s.sched = schedule.Open(r.DataDir())
 	s.ui = openUI(r.DataDir())
+	s.mcpTok = openMCPTokens(r.DataDir())
 	s.acc = NewAccess(func() config.Server { return r.Config().Server })
 	s.acc.Limiter = &s.logins
 	s.initUpdater()
@@ -482,6 +485,11 @@ func (s *Server) handler(tunnel bool) http.Handler {
 	s.scheduleRoutes(mux, tunnel)
 	s.extraRoutes(mux, tunnel)
 	s.timelineRoutes(mux, tunnel)
+	s.mcpTokenRoutes(mux, tunnel)
+	mcpH := s.mcpHandler(tunnel)
+	for _, m := range []string{"GET", "POST", "DELETE"} { // (the streamable transport's methods)
+		mux.Handle(m+" /mcp", mcpH)
+	}
 	mux.HandleFunc("GET /api/settings", s.admin(tunnel, s.getSettings))
 	mux.HandleFunc("PUT /api/settings", s.admin(tunnel, s.putSettings))
 	mux.HandleFunc("POST /api/settings/reset-channel", s.admin(tunnel, s.resetChannel))

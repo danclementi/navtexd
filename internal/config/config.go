@@ -258,6 +258,9 @@ type Server struct {
 	MaxViewers    int    `json:"max_viewers" doc:"Most live connections from viewers (clients that may not change settings) at one time; further ones are refused until another leaves. 0 = no limit. Administrators on the local network are never limited"`
 	MaxPerViewer  int    `json:"max_per_viewer" doc:"Most live connections from one viewer address (browser tabs); 0 = no limit. Behind a Cloudflare tunnel the address Cloudflare reports is used"`
 	ViewerRate    int    `json:"viewer_rate" unit:"requests/s" doc:"Most requests per second a viewer may send on average (short bursts of 6 times as many are allowed; searches and reports count 5 each). Beyond that the server answers 429. 0 = no limit"`
+	MCPEnabled    bool   `json:"mcp_enabled" doc:"Let AI assistants (MCP clients such as Claude, ChatGPT, Gemini or Grok) use this server at /mcp. Every request needs one of the access tokens made on the Assistants page of Options. Off = /mcp does not answer"`
+	MCPTunnel     bool   `json:"mcp_tunnel" doc:"Also answer /mcp on tunnel_listen, so that assistants can reach it from the internet (Claude and ChatGPT always connect from their own servers, so they need this). The access tokens still apply"`
+	MCPRateCalls  int    `json:"mcp_rate_calls" unit:"calls/min" doc:"Most tool calls per minute for one access token; beyond that the call is refused with a message saying so. 0 = no limit"`
 }
 
 // Input describes where the samples come from. Each kind of source has its own group of options (rate, tuning,
@@ -518,7 +521,7 @@ func defaultConfig() Config {
 		Clips:   Clips{BeforeS: 60, AfterS: 10, Dir: "clips", MaxMemoryMB: 500},
 		Record:  Record{Dir: "recordings", SegmentMinutes: 60, MinFreeGB: 5},
 		Compare: Compare{ChannelA: 1, ChannelB: 2, MinDiffs: 1, WaitS: 30, PairS: 60},
-		Server:  Server{Listen: "127.0.0.1:8080", TabTitle: "navtexd", OpenBrowser: true, MaxViewers: 50, MaxPerViewer: 6, ViewerRate: 10},
+		Server:  Server{Listen: "127.0.0.1:8080", TabTitle: "navtexd", OpenBrowser: true, MaxViewers: 50, MaxPerViewer: 6, ViewerRate: 10, MCPRateCalls: 60},
 		Output:  Output{Format: "text", IncompleteMessages: true},
 		Update:  Update{Check: true},
 		Report:  Report{Sort: DefaultReportSort},
@@ -543,6 +546,9 @@ func (c Config) validate(top bool) error {
 	}
 	if top && (c.Server.MaxViewers < 0 || c.Server.MaxPerViewer < 0 || c.Server.ViewerRate < 0) {
 		bad("server.max_viewers, max_per_viewer and viewer_rate cannot be negative (0 = no limit)")
+	}
+	if c.Server.MCPRateCalls < 0 {
+		bad("server.mcp_rate_calls cannot be negative (0 = no limit)")
 	}
 	if top {
 		if _, err := when.LoadLocation(c.Operator.TimeZone); err != nil {
@@ -963,7 +969,7 @@ const HPSDRCarrierHz = 3000.0
 // liveFields lists the options (paths, or prefixes ending in ".") that can be applied to a running channel; see
 // RestartNeeded. The tests check that this list and RestartNeeded agree for every option.
 var liveFields = []string{
-	"operator.", "update.", "report.", "identify.", "logging.", "compare.", "record.", "clips.all_channels", "autocorrect.", "meters.", "segment.", "channel.name", "channel.comment", "decoder.", "input.device.autotune", "input.device.manual_carrier_hz", "input.device.notch_hz", "input.device.notch_width_hz", "input.hpsdr.notch_hz", "input.hpsdr.notch_width_hz", "input.sdrconnect.notch_hz", "input.sdrconnect.notch_width_hz", "input.spyserver.notch_hz", "input.spyserver.notch_width_hz", "input.stdin.notch_hz", "input.stdin.notch_width_hz", "input.file.notch_hz", "input.file.notch_width_hz", "input.hpsdr.autotune",
+	"operator.", "update.", "report.", "server.mcp_", "identify.", "logging.", "compare.", "record.", "clips.all_channels", "autocorrect.", "meters.", "segment.", "channel.name", "channel.comment", "decoder.", "input.device.autotune", "input.device.manual_carrier_hz", "input.device.notch_hz", "input.device.notch_width_hz", "input.hpsdr.notch_hz", "input.hpsdr.notch_width_hz", "input.sdrconnect.notch_hz", "input.sdrconnect.notch_width_hz", "input.spyserver.notch_hz", "input.spyserver.notch_width_hz", "input.stdin.notch_hz", "input.stdin.notch_width_hz", "input.file.notch_hz", "input.file.notch_width_hz", "input.hpsdr.autotune",
 	"input.hpsdr.manual_carrier_hz", "input.sdrconnect.autotune", "input.sdrconnect.manual_carrier_hz", "input.spyserver.autotune", "input.spyserver.manual_carrier_hz", "channel.view_offset_hz", "input.stdin.autotune", "input.stdin.manual_carrier_hz", "input.file.autotune", "input.file.manual_carrier_hz",
 	"receiver.demod.presence_db", "receiver.demod.presence_offset_hz", "receiver.demod.timing_gain",
 	"receiver.demod.timing_confidence", "receiver.demod.timing_lost_blocks", "receiver.demod.timing_metric", "receiver.demod.bit_metric",

@@ -731,7 +731,7 @@
     note.hidden = true; $("opt-bar").hidden = false; $("opt-hint").hidden = false;
     try { const sj = await api("GET", "/api/settings"); fields = sj.fields; optHist = sj.history || []; } catch (e) { note.hidden = false; note.textContent = e.message; return; }
     if (seq !== optSeq) return; // a newer load of this page has started (two at once would each add the pages)
-    const title = { report: "Report order (Report tab)", operator: "Operator and position", identify: "Station identification", input: "Input source", "input.device": "Audio input (sound card or virtual audio cable)", "input.hpsdr": "Radio (OpenHPSDR, Protocol 1 or 2)", "input.sdrconnect": "SDRplay RSP (through SDRconnect)", "input.spyserver": "Airspy HF+ (through SpyServer)", "input.stdin": "Raw stream (standard input)", "input.file": "WAV file", channel: "Channel", ddc: "Down-converter", decoder: "Decoder", receiver: "Receiver (FSK demodulator)", segment: "Message segmentation", logging: "Logging", autocorrect: "Word autocorrection", meters: "Meters and spectrum", server: "Network server", output: "Output (command line)", update: "Program updates", clips: "Audio clips", record: "Recording of the signal after the down-converter (the record button)", compare: "Compare two channels (saves a clip when their messages differ)" };
+    const title = { report: "Report order (Report tab)", operator: "Operator and position", identify: "Station identification", input: "Input source", "input.device": "Audio input (sound card or virtual audio cable)", "input.hpsdr": "Radio (OpenHPSDR, Protocol 1 or 2)", "input.sdrconnect": "SDRplay RSP (through SDRconnect)", "input.spyserver": "Airspy HF+ (through SpyServer)", "input.stdin": "Raw stream (standard input)", "input.file": "WAV file", channel: "Channel", ddc: "Down-converter", decoder: "Decoder", receiver: "Receiver (FSK demodulator)", segment: "Message segmentation", logging: "Logging", autocorrect: "Word autocorrection", meters: "Meters and spectrum", server: "Network server", output: "Output (command line)", update: "Program updates", clips: "Audio clips", record: "Recording of the signal after the down-converter (the record button)", compare: "Compare two channels (saves a clip when their messages differ)", mcp: "AI assistants (MCP)" };
     const nameOf = (p, d) => { const f = fields.find((x) => x.path === p); return (f && String(f.value).trim()) || d; };
     const pages = [
       ["station", "Station", ["operator", "identify"]],
@@ -742,10 +742,12 @@
       ["scheduler", "Scheduler", ["scheduler"]],
       ["clips", "Clips, recording and comparison", ["clips", "record", "compare"]],
       ["network", "Network", ["server", "update"]],
+      ["assistants", "Assistants", ["mcp"]],
       ["cli", "Command line", ["output"]],
     ];
     const known = new Set(pages.flatMap((p) => p[2]));
     const gkey = (path) => {
+      if (path.startsWith("server.mcp_")) return "mcp"; // (on the Assistants page, with the tokens)
       const m = /^(extra\.\d+)\.(.*)$/.exec(path);
       if (m) return m[2] === "enabled" ? m[1] : m[1] + "." + gkey(m[2]);
       const a = path.split("."); return a[0] === "input" && a.length > 2 ? a[0] + "." + a[1] : a[0];
@@ -793,6 +795,7 @@
         page.insertBefore(n, page.firstChild);
       }
       if (id === "scheduler") { if (NX.scheduler) NX.scheduler.mount(page); continue; }
+      if (id === "assistants") { extra.abox = document.createElement("div"); extra.abox.id = "opt-assistants"; }
       if (id === "display") { extra.dbox = document.createElement("div"); extra.dbox.id = "opt-defaults"; }
       if (id === "logging") {
         const n = document.createElement("p"); n.className = "small"; n.textContent = "These settings are shared by all channels. Dropping fragments (min_fragment_chars, min_fragment_words and the related settings under Message segmentation) is set separately for each channel, on its Channel tab.";
@@ -907,6 +910,7 @@
       }
       if (extra.box && id === "logging") page.appendChild(extra.box);
       if (extra.dbox && id === "display") page.appendChild(extra.dbox);
+      if (extra.abox && id === "assistants") page.appendChild(extra.abox);
     }
     // only the options of the selected input source are shown
     const srcSel = form.querySelector('[data-path="input.source"]');
@@ -932,6 +936,7 @@
     updatePending();
     if (NX.optionsExtra && extra.box) NX.optionsExtra(extra.box);
     if (NX.optionsDefaults && extra.dbox) NX.optionsDefaults(extra.dbox);
+    if (NX.assistants && extra.abox) NX.assistants(extra.abox);
   }
   const typed = (f, inp) => (f.kind === "bool" ? inp.checked : f.kind === "int" || f.kind === "float" ? Number(inp.value) : inp.value);
   const valueOf = (inp) => (inp.type === "checkbox" ? String(inp.checked) : inp.value);

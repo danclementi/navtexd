@@ -77,3 +77,12 @@ itself (its Appendix A has every licence text; section 1 lists what is linked in
     CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
     OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
     OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+## MCP Go SDK (the MCP server for AI assistants)
+
+The MCP server at `/mcp` (`internal/server/mcp*.go`) uses the official Go SDK of the Model Context Protocol,
+`github.com/modelcontextprotocol/go-sdk` v1.7.0 (Apache-2.0, with older contributions under the MIT licence). It brings these
+modules into the program: `github.com/google/jsonschema-go` (MIT), `github.com/yosida95/uritemplate/v3` (BSD-3-Clause),
+`github.com/segmentio/encoding` and `github.com/segmentio/asm` (MIT), `golang.org/x/oauth2`, `golang.org/x/sync` and
+`golang.org/x/time` (BSD-3-Clause). All are compatible with the GNU General Public License v3. Their licence files are in
+[`licenses/mcp-go-sdk-THIRD-PARTY.md`](licenses/mcp-go-sdk-THIRD-PARTY.md).
