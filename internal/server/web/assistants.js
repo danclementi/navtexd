@@ -24,7 +24,8 @@
     const name = el("input", { type: "text", maxlength: "40", placeholder: "e.g. Claude Desktop", title: "Shown in the system log and on every change the token makes" });
     const scope = (v, tip) => { const cb = el("input", { type: "checkbox", value: v }); return [cb, el("label", { class: "check", title: tip }, cb, " " + v)]; };
     const [rd, rdl] = scope("read", "Search and read the log, stations, schedule and status; build reports. Every token can read.");
-    rd.checked = true; rd.disabled = true;
+    // always on: shown as an ordinary ticked box (a disabled one is drawn so faintly that it looks empty), which a click does not change
+    rd.checked = true; rd.setAttribute("aria-readonly", "true"); rd.onclick = (e) => e.preventDefault();
     const [wr, wrl] = scope("write", "Change records: station, B1 and NAVAREA, comment, reversed stretches (later versions)");
     const [stn, stnl] = scope("stations", "Change the station table: keywords (later versions)");
     const exp = el("select", { title: "When the token stops working" }, new Option("never expires", "0"), new Option("expires in 30 days", "30"), new Option("expires in 90 days", "90"), new Option("expires in a year", "365"));
