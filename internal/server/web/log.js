@@ -292,11 +292,17 @@
   // position in the list; when the newest records come first, new ones push everything down by the change in the total,
   // so cached rows, the edit cell, the anchor and the scroll position are shifted by that amount (scrolled to the top or to
   // the end of the list the view follows the new rows instead). The cache is only marked stale and refilled in place.
+  // One exception to the frozen view: when the Review (tab or pop-up) shows the newest record of the list and a newer one
+  // arrives, the selection moves on to it, so that the Review keeps showing the latest message. Not while several records
+  // are being read in turn, nor while the Review is in use (text selected, the reverse box or a field being edited).
+  // The refresh also runs while the Review tab hides the Log tab (the same tile), with the table's place kept in L.top.
   async function refresh() {
     // with anything selected or being edited the view is frozen: it never follows the new rows, at the top or at the end
-    const frozen = L.sel.size > 0 || L.selId > 0;
-    const atEnd = !frozen && !newestFirst() && sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 4, atTop = !frozen && newestFirst() && sc.scrollTop < 4;
+    const frozen = L.sel.size > 0 || L.selId > 0, hidden = sc.clientHeight === 0;
+    const atEnd = !hidden && !frozen && !newestFirst() && sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 4, atTop = !hidden && !frozen && newestFirst() && sc.scrollTop < 4;
     const old = L.total, ord = $("n-order").value, qs = params().toString();
+    const newest0 = newestFirst() ? 0 : old - 1, held = L.cache.get(newest0);
+    const follow = rvActive() && !L.scope && L.sel.size <= 1 && L.selId > 0 && !L.gone && L.rec && L.rec.id === L.selId && (held ? held.id === L.selId : pos() === newest0);
     let j;
     try { j = await fetchRange(0, 1); } catch (e) { return; }
     if (ord !== $("n-order").value || qs !== params().toString()) return; // the query changed meanwhile: reload() handles it
@@ -308,19 +314,42 @@
       for (const [i, r] of L.cache) if (i + d >= 0) moved.set(i + d, r);
       L.cache = moved;
       if (L.anchor >= 0) L.anchor += d;
-      if (!atTop) sc.scrollTop += d * ROW;
+      if (hidden) { if (frozen || L.top >= 4) L.top += d * ROW; } // (the place to come back to)
+      else if (!atTop) sc.scrollTop += d * ROW;
     }
     if (atEnd) sc.scrollTop = L.total * ROW + HDR;
     render();
+    if (follow && L.total > old && !reviewBusy()) {
+      const i = newestFirst() ? 0 : L.total - 1;
+      if (hidden) L.top = newestFirst() ? 0 : L.total * ROW + HDR; // (shown later at the new record)
+      await selectIndex(i);
+      return;
+    }
     if (L.selId && rvActive()) reloadRecord(L.selId);
   }
+  // the Review is in use: text selected in the message, the reverse box holding text, or a field of it being edited
+  function reviewBusy() {
+    const a = document.activeElement, sel = window.getSelection();
+    if (a && rvBody.contains(a) && /INPUT|SELECT|TEXTAREA/.test(a.tagName)) return true;
+    if (revSrc || $("rev-out").value.trim()) return true;
+    return !!(sel && !sel.isCollapsed && sel.anchorNode && $("rec-text").contains(sel.anchorNode));
+  }
   // re-read the current record; the text pane is rebuilt only when it really changed
+  // (New records elsewhere change a record's identification evidence, `why`, a little. Only what changed is redrawn: the
+  // message text keeps a selection in it unless its own content changed (textKey), and while a field of the record info
+  // is being edited the redraw waits until the field is left, so that what is typed there is not lost.)
   async function reloadRecord(id) {
+    if (editingInfo()) { L.reloadLater = id; return; }
     let rec;
     try { rec = await api("GET", "/api/messages/" + id); } catch (e) { return; }
     if (L.selId !== id) return;
     if (L.rec && L.rec.id === id && JSON.stringify(L.rec) === JSON.stringify(rec)) return;
+    if (editingInfo()) { L.reloadLater = id; return; }
     L.rec = rec; showRecord();
+  }
+  function editingInfo() {
+    const a = document.activeElement;
+    return !!(a && /INPUT|SELECT|TEXTAREA/.test(a.tagName) && ($("rec-info").contains(a) || $("rec-ident").contains(a)));
   }
 
   // ---- go to a date: binary search on the (time ordered) list ----
@@ -416,9 +445,9 @@
     if (id) { L.end = false; $("rec-text").classList.remove("endlist"); }
     if (!keep) L.sel = id ? new Set([id]) : new Set();
     render();
-    if (!id) { paintPane(); $("rec-text").textContent = ""; $("rev-sug").hidden = true; $("rec-info").replaceChildren(); $("rec-ident").replaceChildren(); $("rec-title").textContent = ""; L.rec = null; return; }
+    if (!id) { paintPane(); $("rec-text").textContent = ""; L.textKey = null; $("rev-sug").hidden = true; $("rec-info").replaceChildren(); $("rec-ident").replaceChildren(); $("rec-title").textContent = ""; L.rec = null; return; }
     let rec;
-    try { rec = await api("GET", "/api/messages/" + id); } catch (e) { $("rec-text").textContent = e.message; return; }
+    try { rec = await api("GET", "/api/messages/" + id); } catch (e) { $("rec-text").textContent = e.message; L.textKey = null; return; }
     if (L.selId !== id) return; // the user has moved on
     L.rec = rec;
     paintPane();
@@ -570,10 +599,17 @@
     }
     return n;
   }
+  // what the text pane shows depends on: the record without its identification evidence (except the keywords marked while
+  // the evidence is open), the display check boxes and the role
+  function textKey(r) {
+    const o = Object.assign({}, r, { why: whyIsOpen(r) && r.why ? r.why.words : null });
+    return JSON.stringify([o, $("rec-cand").checked, $("rec-showrev").checked, $("rec-zap").checked, $("rec-cor").checked, admin()]);
+  }
   function showText() {
-    const r = L.rec;
+    const r = L.rec, key = textKey(r);
+    L.textKey = key;
     const cands = $("rec-cand").checked ? pendingCands(r) : [], n = cands.reduce((a, l) => a + l.length, 0);
-    const paint = (rl) => { if (L.rec === r) { NX.fillRecordText($("rec-text"), r, { cor: $("rec-cor").checked, cands, rl }); if (whyIsOpen(r) && r.why) markWords($("rec-text"), r.why.words); if ($("rec-zap").checked) markMarkers($("rec-text")); } };
+    const paint = (rl) => { if (L.textKey === key) { NX.fillRecordText($("rec-text"), r, { cor: $("rec-cor").checked, cands, rl }); if (whyIsOpen(r) && r.why) markWords($("rec-text"), r.why.words); if ($("rec-zap").checked) markMarkers($("rec-text")); } };
     if ($("rec-showrev").checked) reversedLines(r).then(paint, () => paint(null)); else paint(null);
     // stretches that look as if they were decoded in the wrong shift are marked in the text; one click accepts one, or all
     const box = $("rev-sug");
@@ -621,7 +657,7 @@
     const r = L.rec;
     paintPane();
     updateNav();
-    showText();
+    if (textKey(r) !== L.textKey) showText(); // (unchanged: left alone, with any selection in it)
     // fixed grid, three rows of three label/value pairs; values never wrap, so nothing moves
     const val = (t, tip) => el("span", { class: "v", text: t, title: tip || t });
     // B1 and NAVAREA can be set by the operator here (and only here)
@@ -902,6 +938,9 @@
     if (L.end) { L.end = false; L.gone = false; $("rec-text").classList.remove("endlist"); }
     sc.focus({ preventScroll: true }); render();
   });
+  rvBody.addEventListener("focusout", () => setTimeout(() => { // a redraw that waited for a field to be left (reloadRecord)
+    if (L.reloadLater && !editingInfo()) { const id = L.reloadLater; L.reloadLater = 0; if (id === L.selId) reloadRecord(id); }
+  }, 0));
   rvBody.addEventListener("keydown", (e) => {
     if (e.ctrlKey || e.altKey || e.metaKey || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
     if (e.key === "ArrowLeft") { e.preventDefault(); step(earlier()); }
@@ -1323,7 +1362,7 @@
     await select(0);
     if (S) { L.sel = sel; S.k = gap; S.gap = true; }
     L.end = true; L.gone = true; L.anchor = S ? -1 : gap;
-    $("rec-text").textContent = text || "End of list"; $("rec-text").classList.add("endlist");
+    $("rec-text").textContent = text || "End of list"; $("rec-text").classList.add("endlist"); L.textKey = null;
     updateNav();
   }
   // Undo: the server keeps every deletion and every edit of a record (30 days) on one stack; this takes back the last one
@@ -1763,7 +1802,7 @@
   NX.listen("record", (r) => {
     if (r && (r.action === "delete" || r.action === "restore" || r.action === "update")) loadUndo();
     clearTimeout(L.timer);
-    if (NX.shown("log")) { L.timer = setTimeout(refresh, 400); return; }
+    if (NX.shown("log") || (L.loaded && rvActive())) { L.timer = setTimeout(refresh, 400); return; } // (the Review may follow the newest)
     if (L.loaded && filterOn()) L.timer = setTimeout(liveCounts, 1000); // keep the "new hidden" count and the tab dot current
   });
   async function liveCounts() {
