@@ -9,7 +9,13 @@
   :root:not([data-theme="light"]) {
     color-scheme: dark; /* native controls (date picker icon, drop-downs, scrollbars) follow the theme */
     --bg: #12161d; --panel: #1a2029; --ink: #e4e8ee; --dim: #8a94a6; --line: #313a48; --accent: #6ea0ff;
+    --good: #4fd08a; --warn: #f0c040; --bad: #ff7a7a; /* the light theme's colours are too dark to read on the dark panel */
   }
+}
+/* white text on a solid colour keeps the darker shades in both themes (the lighter dark-theme ones are for text and marks) */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .srvmsg { background: #d64545; }
+  :root:not([data-theme="light"]) button.updpill { background: #1f9d55; }
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.4 var(--font); }
@@ -152,6 +158,8 @@ details.grp, #opt-form details { border: 1px solid var(--line); border-radius: 8
 .subtabs button.on { border-color: var(--accent); color: var(--accent); font-weight: 600; }
 .subtabs button { position: relative; }
 .subtabs button.changed::after { content: ""; position: absolute; top: 3px; right: 4px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); } /* a dot takes no width, so the bar never grows */
+.subtabs button.changed.failed::after { background: var(--bad); } /* the last save of this page's changes was refused */
+#opt-msg.err { color: var(--bad); font-weight: 600; } /* a refusal must not look like a note (same place, so nothing moves) */
 #tab-options:not([hidden]) { display: flex; flex-direction: column; overflow: hidden; }
 #opt-bar { flex: none; display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 6px 16px; margin: 0 0 10px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
 #opt-bar .subtabs { flex: 1 1 360px; margin: 0; border: 0; padding: 0; }

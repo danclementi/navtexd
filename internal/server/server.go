@@ -14,6 +14,7 @@ import (
 	"os"
 	"regexp"
 	"runtime"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -730,6 +731,13 @@ func (s *Server) putSettings(w http.ResponseWriter, r *http.Request, id Identity
 		return nil
 	})
 	if err != nil {
+		// a refused save is logged too, so that it leaves a trace when the browser's message was missed
+		paths := make([]string, 0, len(body.Changes))
+		for k := range body.Changes {
+			paths = append(paths, k)
+		}
+		sort.Strings(paths)
+		s.run.Log("warn", "settings not saved ("+strings.Join(paths, ", ")+"): "+strings.ReplaceAll(err.Error(), "\n", "; "))
 		fail(w, 400, err)
 		return
 	}

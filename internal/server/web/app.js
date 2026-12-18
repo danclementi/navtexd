@@ -772,7 +772,7 @@
         rb.onclick = async () => {
           if (!confirm(`Restore the default settings of ${label}?\n\nInput, frequency, filter, receiver, decoder and segmentation settings of this channel are reset. The channel restarts.`)) return;
           try { await api("POST", "/api/settings/reset-channel", { ch: chn }); await loadOptions(true); setMsg("Default settings restored."); }
-          catch (e) { setMsg(e.message, 0); }
+          catch (e) { setMsg(e.message, 0, true); }
         };
         const pb = document.createElement("button"); pb.type = "button"; pb.className = "reset"; pb.textContent = "Restore previous settings (this channel)";
         pb.disabled = !(optHist[chn] > 0);
@@ -780,13 +780,13 @@
         pb.onclick = async () => {
           if (!confirm(`Restore the previous settings of ${label}?\n\nThe channel goes back to the settings it had before your latest changes. It may restart.`)) return;
           try { await api("POST", "/api/settings/restore-channel", { ch: chn }); await loadOptions(true); setMsg("Previous settings restored."); }
-          catch (e) { setMsg(e.message, 0); }
+          catch (e) { setMsg(e.message, 0, true); }
         };
         const sb = document.createElement("button"); sb.type = "button"; sb.className = "reset"; sb.textContent = "Restart this channel";
         sb.title = "Opens the input of this channel again with its present settings, without changing anything (the same as RESTART on the Monitor tab).\nUse it when the input was not available, for example a SpyServer or SDRconnect that was started after navtexd. Channels that share this input restart too.";
         sb.onclick = async () => {
           try { await api("POST", "/api/control/restart" + (chn ? "?ch=" + chn : "")); setMsg("The channel was restarted."); }
-          catch (e) { setMsg(e.message, 0); }
+          catch (e) { setMsg(e.message, 0, true); }
         };
         bar2.append(sb, pb, rb); page.appendChild(bar2);
       }
@@ -865,9 +865,9 @@
                 inp.dataset.orig = valueOf(inp); row.classList.add("applied");
                 if (r.restarted) setMsg("The channel was restarted for this change.");
                 setTimeout(() => row.classList.remove("applied"), 1500);
-              } catch (e) { row.classList.add("failed"); row.title = e.message; setMsg(f.path + ": " + e.message, 0); inp.value = inp.dataset.orig; if (inp.type === "checkbox") inp.checked = inp.dataset.orig === "true"; }
+              } catch (e) { row.classList.add("failed"); row.title = e.message; setMsg(f.path + ": " + e.message, 0, true); inp.value = inp.dataset.orig; if (inp.type === "checkbox") inp.checked = inp.dataset.orig === "true"; }
             };
-          } else inp.oninput = inp.onchange = () => { row.classList.toggle("changed", valueOf(inp) !== inp.dataset.orig); clearMsg(); updatePending(); };
+          } else inp.oninput = inp.onchange = () => { row.classList.toggle("changed", valueOf(inp) !== inp.dataset.orig); row.classList.remove("failed"); row.title = ""; clearMsg(); updatePending(); };
           const doc = document.createElement("div"); doc.className = "doc"; doc.textContent = /(^|\.)channel\.name$/.test(f.path) ? "" : f.doc + (f.unit && !/frequency_hz$/.test(f.path) ? ` (${f.unit})` : "");
           if (/(^|\.)lo_below_hz$/.test(f.path)) { // show the resulting LO next to the offset
             const fq = fields.find((x) => x.path === f.path.replace(/input\.[a-z]+\.lo_below_hz$/, "channel.frequency_hz"));
@@ -900,7 +900,7 @@
                 if (!confirm(`Send the stop command to ${addr}?\n\nAnyone who is receiving from this radio will lose the stream.`)) return;
                 const r = await api("POST", "/api/radio/release", { addr });
                 setMsg(r.busy ? `Stop command sent, but the radio at ${addr} still reports being in use.` : `The radio at ${addr} is free now.`, 10000);
-              } catch (e) { setMsg(e.message, 0); }
+              } catch (e) { setMsg(e.message, 0, true); }
             };
             doc.append(document.createElement("br"), rb);
           }
@@ -946,14 +946,16 @@
   function updatePending() {
     let n = 0;
     for (const b of $("opt-tabs").children) {
-      const p = optPages.get(b.dataset.page), c = p ? p.querySelectorAll(".opt.changed").length : 0;
-      b.classList.toggle("changed", c > 0); b.title = c ? `${c} unsaved change${c > 1 ? "s" : ""}` : ""; n += c;
+      const p = optPages.get(b.dataset.page), c = p ? p.querySelectorAll(".opt.changed").length : 0, bad = c > 0 && !!p.querySelector(".opt.changed.failed");
+      b.classList.toggle("changed", c > 0); b.classList.toggle("failed", bad); n += c;
+      b.title = c ? `${c} unsaved change${c > 1 ? "s" : ""}` + (bad ? " (the last save was refused)" : "") : "";
     }
     const admin = state.role === "admin";
     $("opt-save").textContent = "Save changes" + (n ? ` (${n})` : ""); $("opt-save").disabled = !admin || !n; $("opt-revert").disabled = !admin || !n;
   }
-  function clearMsg() { clearTimeout(optMsgTimer); $("opt-msg").textContent = ""; }
-  function setMsg(text, ms = 6000) { clearMsg(); $("opt-msg").textContent = text; if (ms) optMsgTimer = setTimeout(clearMsg, ms); }
+  function clearMsg() { clearTimeout(optMsgTimer); $("opt-msg").textContent = ""; $("opt-msg").classList.remove("err"); }
+  // err: a refusal or failure, drawn in the error colour so that it cannot pass for a note (it stays until the next action)
+  function setMsg(text, ms = 6000, err = false) { clearMsg(); $("opt-msg").textContent = text; $("opt-msg").classList.toggle("err", err); if (ms) optMsgTimer = setTimeout(clearMsg, ms); }
   $("opt-revert").onclick = () => {
     for (const inp of $("opt-form").querySelectorAll("[data-path]")) {
       if (valueOf(inp) === inp.dataset.orig) continue;
@@ -977,7 +979,14 @@
       const r = await api("PUT", "/api/settings", { changes });
       await loadOptions(true); loadDevices();
       setMsg(`Saved ${n} change${n > 1 ? "s" : ""}.` + (r.restarted ? " The channel was restarted." : "") + (r.server_restart ? " Restart navtexd for the server settings to take effect." : ""), r.server_restart ? 15000 : 6000);
-    } catch (e) { setMsg("Not saved: " + e.message, 0); updatePending(); }
+    } catch (e) {
+      // the changed fields keep their values and are outlined; their tab's dot turns red (updatePending)
+      for (const inp of $("opt-form").querySelectorAll("[data-path]")) {
+        const row = inp.closest(".opt");
+        if (row && valueOf(inp) !== inp.dataset.orig) { row.classList.add("failed"); row.title = "Not saved: " + e.message; }
+      }
+      setMsg("Not saved: " + e.message, 0, true); updatePending();
+    }
   };
 
   // ---- system log ----
