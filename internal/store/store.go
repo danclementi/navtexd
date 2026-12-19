@@ -711,12 +711,15 @@ func (f Filter) where(trash bool) (string, []any) {
 		p := likePattern(f.Text)
 		add(`(text LIKE ? ESCAPE '\' OR corrected LIKE ? ESCAPE '\')`, p, p)
 	}
+	if f.Inverted {
+		add(`EXISTS (SELECT 1 FROM json_each(b.data, '$.lines') j WHERE json_extract(j.value, '$.inv'))`)
+	}
 	return strings.Join(w, " AND "), a
 }
 
 // from is the table (with the texts when f searches them); records are called r, texts b.
 func (f Filter) from() string {
-	if f.Text != "" {
+	if f.Text != "" || f.Inverted {
 		return "records r JOIN bodies b ON b.id = r.id"
 	}
 	return "records r"

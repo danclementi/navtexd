@@ -174,6 +174,7 @@
     for (const k of ids) { let v = $("f-" + k).value.trim(); if (k === "fromt" || k === "tot") continue; if (k === "from" || k === "to") v = stamp(k); if (v) p.set(k === "freq" ? "freq" : k === "area" ? "navarea" : k === "kmin" ? "minkm" : k === "kmax" ? "maxkm" : k, v); }
     if ($("f-unid").checked) p.set("unid", "1");
     if ($("f-omit").checked) p.set("omitunid", "1");
+    if ($("f-inv").checked) p.set("inv", "1");
     return $("f-on").checked ? p : new URLSearchParams(); // switched off: the settings stay in the boxes but nothing is filtered
   }
   const filterOn = () => L.q !== ""; // the filter that is applied (not what is typed in the boxes)
@@ -218,6 +219,7 @@
     { id: "brg", label: "Bearing", w: 72, loc: true, off: true, tip: "Bearing from your receiver to the station, in degrees", cell: (r) => el("td", { class: "km", text: r.km ? String(Math.round(r.brg || 0)) + "\u00b0" : "" }) },
     { id: "sc", label: "Score", w: 60, off: true, tip: "Points of the identification (see Why? in the Review)", cell: (r) => el("td", { text: r.sc ? r.sc.toFixed(1) : "" }) },
     { id: "kind", label: "Kind", w: 92, tip: "message, incomplete or fragment", cell: (r) => el("td", { text: r.kind }) },
+    { id: "inv", label: "Pol", w: 46, tip: "inv: decoded in inverted polarity (mark and space the other way round), all or part of the message", cell: (r) => el("td", { class: "inv", text: r.inv ? "inv" : "", title: r.inv ? `${r.inv} of ${r.lines} lines decoded in inverted polarity` : "" }) },
   ];
   // the columns: moved, resized and chosen by the operator (grid.js); distance and bearing need the receiver's position
   const G = NX.grid({ key: "nx-logcols", table: $("log-table"), head: $("log-head"), colgroup: $("log-cols"), cols: COLS, ok: (c) => !c.loc || !!NX.state.loc, change: () => render() });
@@ -517,8 +519,8 @@
       const base = r.eff ? r.eff[i] : l.x;
       const c = cor && cor[i] !== undefined ? cor[i] : base;
       const revs = (r.rev || []).filter((v) => v.l === i).sort((a, b) => a.s - b.s);
-      const ln = el("span", { class: "ln", "data-i": i }), tx = el("span", { class: "tx" });
-      ln.append(el("span", { class: "pfx", text: NX.lineText({ t: Date.parse(l.t), q: l.q, x: "" }) }), tx);
+      const ln = el("span", { class: "ln" + (l.inv ? " inv" : ""), "data-i": i }), tx = el("span", { class: "tx" });
+      ln.append(el("span", { class: "pfx", text: NX.lineText({ t: Date.parse(l.t), q: l.q, x: "" }), title: l.inv ? "Decoded in inverted polarity (mark and space the other way round)" : null }), tx);
       const cands = (opt.cands && opt.cands[i]) || [];
       if (cands.length || opt.rl) {
         segmentLine(tx, l.x, revs, cands, opt.rl ? opt.rl[i] : null);
@@ -697,7 +699,8 @@
     }
     add("Msg Start", el("span", { class: "v", title: NX.stamp(Date.parse(r.rx)) + " UTC" }, NX.stamp(Date.parse(r.rx)) + " UTC", slotTxt)); add("B1 / NAVAREA", b1na);
     add("Set by", el("span", { class: "setby" }, val(setBy), whyBtn || ""));
-    add("Frequency", val(r.ch + " kHz")); add("Msg Header", val((r.b1 || "?") + (r.b2 || "?") + (r.ser || "??"), notes || undefined)); add("Comment", cm);
+    const nInv = r.lines.filter((l) => l.inv).length;
+    add("Frequency", nInv ? el("span", { class: "v" }, r.ch + " kHz ", el("span", { class: "invb", text: "inverted", title: `${nInv} of ${r.lines.length} lines decoded in inverted polarity (mark and space the other way round). Their time stamps are coloured in the text.` })) : val(r.ch + " kHz")); add("Msg Header", val((r.b1 || "?") + (r.b2 || "?") + (r.ser || "??"), notes || undefined)); add("Comment", cm);
     add("Station", val(r.st)); add("Msg ID#", val(NX.hex(r.id), `Quality ${r.q.toFixed(1)}`)); add("Override:", el("span", { class: "ovr", id: "rec-ovr" }));
     const box = $("rec-info");
     box.replaceChildren(dl);
@@ -1226,9 +1229,9 @@
   $("n-date").onkeydown = (e) => { if (e.key === "Enter") gotoDate(); };
   // the filter is edited in a pop-up: Apply (or Enter) uses the settings, Cancel (or Esc) puts the old ones back, Clear empties the boxes
   const fdlg = $("f-dlg");
-  const snap = () => ({ v: ids.map((k) => $("f-" + k).value), x: EXTRA.map((k) => $("f-" + k).value), u: $("f-unid").checked, o: $("f-omit").checked });
+  const snap = () => ({ v: ids.map((k) => $("f-" + k).value), x: EXTRA.map((k) => $("f-" + k).value), u: $("f-unid").checked, o: $("f-omit").checked, n: $("f-inv").checked });
   let before = snap();
-  const restore = (s) => { ids.forEach((k, i) => { if (PICK[k]) setPick(k, s.v[i]); else $("f-" + k).value = s.v[i]; }); EXTRA.forEach((k, i) => { $("f-" + k).value = s.x[i]; }); tzWas = $("f-tz").value; delete kept.from; delete kept.to; decorate(); $("f-unid").checked = s.u; $("f-omit").checked = s.o; try { preMark(); } catch (e) { /* before the presets are set up */ } };
+  const restore = (s) => { ids.forEach((k, i) => { if (PICK[k]) setPick(k, s.v[i]); else $("f-" + k).value = s.v[i]; }); EXTRA.forEach((k, i) => { $("f-" + k).value = s.x[i]; }); tzWas = $("f-tz").value; delete kept.from; delete kept.to; decorate(); $("f-unid").checked = s.u; $("f-omit").checked = s.o; $("f-inv").checked = !!s.n; try { preMark(); } catch (e) { /* before the presets are set up */ } };
   const applyDlg = () => { for (const k of Object.keys(PICK)) fixEmpty(k); if (!$("f-on").checked && summaryText(true)) $("f-on").checked = true; fdlg.close(); reload(); indicate(); };
   $("f-edit").onclick = () => { before = snap(); fdlg.showModal(); preLoad(); loadZone().then(refreshAll).then(preMark); };
   fdlg.addEventListener("cancel", (e) => { e.preventDefault(); $("f-cancel").click(); });
@@ -1236,7 +1239,7 @@
   $("f-apply").onclick = applyDlg;
   $("f-on").onchange = () => { reload().then(indicate); };
   $("f-btn").onclick = () => { $("f-on").checked = !$("f-on").checked; $("f-on").onchange(); indicate(); };
-  $("f-clear").onclick = () => { for (const k of ids) { if (PICK[k]) setPick(k, ""); else $("f-" + k).value = ""; } for (const k of ["fromd", "fsun", "tod", "tsun"]) $("f-" + k).value = ""; delete kept.from; delete kept.to; decorate(); $("f-unid").checked = false; $("f-omit").checked = false; $("f-prename").value = ""; indicate(); preMark(); };
+  $("f-clear").onclick = () => { for (const k of ids) { if (PICK[k]) setPick(k, ""); else $("f-" + k).value = ""; } for (const k of ["fromd", "fsun", "tod", "tsun"]) $("f-" + k).value = ""; delete kept.from; delete kept.to; decorate(); $("f-unid").checked = false; $("f-omit").checked = false; $("f-inv").checked = false; $("f-prename").value = ""; indicate(); preMark(); };
   $("f-unid").addEventListener("change", () => { if ($("f-unid").checked) $("f-omit").checked = false; }); // UNID only and Omit UNID exclude each other
   $("f-omit").addEventListener("change", () => { if ($("f-omit").checked) $("f-unid").checked = false; });
 
@@ -1250,10 +1253,10 @@
     const v = {}; for (const k of ids) v[k] = $("f-" + k).value.trim();
     const loc = isLocal();
     const end = (k) => { const c = REL[k], d = loc ? $(c.d).value : "", sn = loc ? $(c.s).value : ""; return { date: d ? "" : v[k], time: sn ? "" : v[k + "t"], d, s: sn }; };
-    return { version: 1, zone: loc ? "local" : "utc", from: end("from"), to: end("to"), freq: v.freq, rcv: v.rcv, area: v.area, b1: v.b1, kind: v.kind, text: v.text, kmin: v.kmin, kmax: v.kmax, unid: $("f-unid").checked, omit: $("f-omit").checked };
+    return { version: 1, zone: loc ? "local" : "utc", from: end("from"), to: end("to"), freq: v.freq, rcv: v.rcv, area: v.area, b1: v.b1, kind: v.kind, text: v.text, kmin: v.kmin, kmax: v.kmax, unid: $("f-unid").checked, omit: $("f-omit").checked, inv: $("f-inv").checked };
   };
   const nowKey = () => canon(presetNow()) + (Object.keys(PICK).some((k) => pickBoxes(k).every((x) => !x.checked)) ? "!" : ""); // "!": a list with nothing ticked never matches
-  const canon = (f) => JSON.stringify([f.zone, [f.from.date, f.from.time, f.from.d, f.from.s], [f.to.date, f.to.time, f.to.d, f.to.s], f.freq, f.rcv, f.area, f.b1, f.kind, f.text, f.kmin, f.kmax, !!f.unid, !!f.omit]);
+  const canon = (f) => JSON.stringify([f.zone, [f.from.date, f.from.time, f.from.d, f.from.s], [f.to.date, f.to.time, f.to.d, f.to.s], f.freq, f.rcv, f.area, f.b1, f.kind, f.text, f.kmin, f.kmax, !!f.unid, !!f.omit, !!f.inv]);
   const presetDescribe = (f) => {
     const parts = [], list = (x) => x.replace(/,/g, ", ");
     if (f.freq) parts.push("Frequency " + list(f.freq)); if (f.rcv) parts.push("Channel " + list(f.rcv));
@@ -1261,7 +1264,7 @@
     const t = (e) => { const d = e.d || e.date, tm = e.s || e.time; return d ? d + (tm ? " " + tm : "") : "…"; };
     if (f.from.d || f.from.date || f.to.d || f.to.date) parts.push("Dates " + t(f.from) + " to " + t(f.to) + (f.zone === "local" ? " local" : " UTC"));
     if (f.kmin || f.kmax) parts.push("Distance " + (f.kmin || "0") + "–" + (f.kmax || "∞") + " km");
-    if (f.unid) parts.push("UNID only"); if (f.omit) parts.push("UNID omitted");
+    if (f.unid) parts.push("UNID only"); if (f.omit) parts.push("UNID omitted"); if (f.inv) parts.push("inverted polarity");
     if (f.text) parts.push("Body text “" + f.text + "”");
     return parts.join(" · ") || "no filters (all records)";
   };
@@ -1316,7 +1319,7 @@
     const f = PRE.slots[n - 1];
     if (!f) return false;
     const pick = [f.freq, f.rcv, f.area, f.b1, f.kind, f.text, f.from.date, f.from.time, f.to.date, f.to.time, f.kmin, f.kmax]; // in the order of `ids`
-    restore({ v: pick, x: [f.zone, f.from.d, f.from.s, f.to.d, f.to.s], u: !!f.unid, o: !!f.omit });
+    restore({ v: pick, x: [f.zone, f.from.d, f.from.s, f.to.d, f.to.s], u: !!f.unid, o: !!f.omit, n: !!f.inv });
     $("f-prename").value = f.name || "";
     await refreshAll(); // the boxes show what the relative words mean today
     preMark();
@@ -1370,10 +1373,11 @@
     if (v("kmin") || v("kmax")) parts.push("Distance " + (v("kmin") || "0") + "\u2013" + (v("kmax") || "\u221e") + " km");
     if ($("f-unid").checked) parts.push("UNID only");
     if ($("f-omit").checked) parts.push("UNID omitted");
+    if ($("f-inv").checked) parts.push("inverted polarity");
     if (v("text")) parts.push("Body text \u201c" + v("text") + "\u201d");
     return parts.join(" \u00b7 ");
   }
-  for (const k of [...ids, "unid", "omit"]) {
+  for (const k of [...ids, "unid", "omit", "inv"]) {
     const f = $("f-" + k);
     f.addEventListener("keydown", (e) => { if (e.key === "Enter") applyDlg(); });
     f.addEventListener("input", indicate);

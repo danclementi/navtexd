@@ -26,6 +26,7 @@ type Line struct {
 	StreamS float64
 	Quality float64 // 0..100, mean over the line
 	Text    string
+	Inv     bool // some of the line was decoded with the tones the other way round (mark = the lower tone; see SetInverted)
 }
 
 // Record is one received transmission.
@@ -93,6 +94,8 @@ type Segmenter struct {
 	cur   *Record
 	buf   []rune
 	bufT  []float64 // send time of each rune of buf
+	bufI  []bool    // each rune of buf was decoded in inverted polarity
+	inv   bool      // the text being fed now is decoded in inverted polarity
 	lastS float64
 }
 
@@ -113,6 +116,20 @@ func New(cfg Config, quality func(a, b float64) float64, emit func(Record)) *Seg
 		quality = func(a, b float64) float64 { return 0 }
 	}
 	return &Segmenter{cfg: cfg, quality: quality, emit: emit}
+}
+
+// SetInverted says whether the text fed from now on is decoded in inverted polarity (the decoder locked with the mark as
+// the lower tone): the lines it ends up in are marked (Line.Inv).
+func (s *Segmenter) SetInverted(on bool) { s.inv = on }
+
+// anyInv reports whether one of the flags is set.
+func anyInv(f []bool) bool {
+	for _, v := range f {
+		if v {
+			return true
+		}
+	}
+	return false
 }
 
 // Feed adds decoded text sent at stream time t.
@@ -140,18 +157,19 @@ func (s *Segmenter) Feed(text string, t float64) {
 		}
 		s.buf = append(s.buf, r)
 		s.bufT = append(s.bufT, t)
+		s.bufI = append(s.bufI, s.inv)
 		s.lastS = t
 		n := len(s.buf)
 		switch {
 		case n >= 4 && string(s.buf[n-4:]) == "ZCZC":
 			s.startMessage(t)
 		case n >= 4 && (string(s.buf[n-4:]) == "NNNN" || s.cur.Kind == Message && damagedEnd(s.buf[n-4:])):
-			nT := s.bufT[n-4]
-			s.buf, s.bufT = s.buf[:n-4], s.bufT[:n-4]
+			nT, nI := s.bufT[n-4], anyInv(s.bufI[n-4:])
+			s.buf, s.bufT, s.bufI = s.buf[:n-4], s.bufT[:n-4], s.bufI[:n-4]
 			if len(s.buf) > 0 {
 				s.endLine(nT)
 			}
-			s.cur.Lines = append(s.cur.Lines, Line{StreamS: nT, Quality: s.quality(nT, t), Text: "NNNN"})
+			s.cur.Lines = append(s.cur.Lines, Line{StreamS: nT, Quality: s.quality(nT, t), Text: "NNNN", Inv: nI})
 			s.close(t, true)
 		case n >= s.cfg.MaxLineChars:
 			s.endLine(t)
@@ -206,8 +224,9 @@ func (s *Segmenter) Flush(t float64) {
 func (s *Segmenter) startMessage(t float64) {
 	n := len(s.buf)
 	zStart := s.bufT[n-4]
+	zI := append([]bool(nil), s.bufI[n-4:]...)
 	// what precedes ZCZC on the line belongs to the previous record
-	s.buf, s.bufT = s.buf[:n-4], s.bufT[:n-4]
+	s.buf, s.bufT, s.bufI = s.buf[:n-4], s.bufT[:n-4], s.bufI[:n-4]
 	if s.cur != nil {
 		s.endLine(s.lastS)
 		s.close(s.lastS, false)
@@ -215,6 +234,7 @@ func (s *Segmenter) startMessage(t float64) {
 	s.cur = &Record{Kind: Message, StartS: zStart}
 	s.buf = append(s.buf[:0], 'Z', 'C', 'Z', 'C')
 	s.bufT = append(s.bufT[:0], zStart, zStart, t, t)
+	s.bufI = append(s.bufI[:0], zI...)
 }
 
 // damagedStart finds a message start whose ZCZC was not decoded correctly: the line ends with the identification group
@@ -273,14 +293,14 @@ func (s *Segmenter) endLine(t float64) {
 	if s.cur != nil && s.cur.Kind == Fragment {
 		if idx, n, ok := damagedStart(s.buf); ok {
 			tok := string(s.buf[idx : idx+n])
-			rest, restT := append([]rune(nil), s.buf[idx:]...), append([]float64(nil), s.bufT[idx:]...)
-			s.buf, s.bufT = s.buf[:idx], s.bufT[:idx]
+			rest, restT, restI := append([]rune(nil), s.buf[idx:]...), append([]float64(nil), s.bufT[idx:]...), append([]bool(nil), s.bufI[idx:]...)
+			s.buf, s.bufT, s.bufI = s.buf[:idx], s.bufT[:idx], s.bufI[:idx]
 			if strings.TrimSpace(string(s.buf)) != "" {
 				s.addLine(t)
 			}
 			s.close(restT[0], false)
 			s.cur = &Record{Kind: Message, StartS: restT[0], StartFix: tok}
-			s.buf, s.bufT = rest, restT
+			s.buf, s.bufT, s.bufI = rest, restT, restI
 		}
 	}
 	s.addLine(t)
@@ -288,7 +308,7 @@ func (s *Segmenter) endLine(t float64) {
 
 func (s *Segmenter) addLine(t float64) {
 	if s.cur == nil {
-		s.buf, s.bufT = s.buf[:0], s.bufT[:0]
+		s.buf, s.bufT, s.bufI = s.buf[:0], s.bufT[:0], s.bufI[:0]
 		return
 	}
 	text := string(s.buf)
@@ -301,9 +321,13 @@ func (s *Segmenter) addLine(t float64) {
 	} else if n := len(s.cur.Lines); n > 0 {
 		start = s.cur.Lines[n-1].StreamS
 	}
-	ln := Line{StreamS: start, Quality: s.quality(start, t), Text: text}
+	inv := anyInv(s.bufI)
+	if strings.TrimSpace(text) == "" { // an empty line: as the text around it is decoded now
+		inv = s.inv
+	}
+	ln := Line{StreamS: start, Quality: s.quality(start, t), Text: text, Inv: inv}
 	s.cur.Lines = append(s.cur.Lines, ln)
-	s.buf, s.bufT = s.buf[:0], s.bufT[:0]
+	s.buf, s.bufT, s.bufI = s.buf[:0], s.bufT[:0], s.bufI[:0]
 	if s.OnLine != nil && strings.TrimSpace(text) != "" {
 		s.OnLine(ln)
 	}

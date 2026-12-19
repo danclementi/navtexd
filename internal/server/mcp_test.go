@@ -196,6 +196,25 @@ func TestMCP(t *testing.T) {
 		t.Errorf("empty preset: %q", e)
 	}
 
+	// inverted polarity
+	invRec, err := st.Add(store.Record{Received: now.Add(-30 * time.Minute), End: now.Add(-29 * time.Minute), Channel: 518000, Kind: "fragment", Station: "UNID",
+		Lines: []store.Line{{Time: now, Text: "SOME TEXT"}, {Time: now, Text: "MORE TEXT", Inv: true}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	call(t, cs, "log_search", map[string]any{"inverted": true}, &so)
+	if so.Total != 1 || so.Records[0].ID != invRec.ID || so.Records[0].Inverted != 1 {
+		t.Errorf("inverted search: %+v", so)
+	}
+	var gi getOut
+	call(t, cs, "log_get", map[string]any{"id": invRec.ID}, &gi)
+	if len(gi.InvLines) != 1 || gi.InvLines[0] != 1 {
+		t.Errorf("inverted lines: %+v", gi.InvLines)
+	}
+	if _, err := st.Delete(invRec.ID); err != nil {
+		t.Fatal(err)
+	}
+
 	var g getOut
 	call(t, cs, "log_get", map[string]any{"id": id1}, &g)
 	if !strings.Contains(g.Text, "GALE WARNING") || g.ID != id1 {

@@ -31,6 +31,7 @@ type Line struct {
 	Time    time.Time `json:"t"`
 	Quality F2        `json:"q"`
 	Text    string    `json:"x"`
+	Inv     bool      `json:"inv,omitempty"` // decoded (at least in part) in inverted polarity: the mark was the lower tone
 }
 
 // Record is one received transmission.
@@ -114,6 +115,17 @@ func (r Record) EffectiveLines() []string {
 }
 
 // Text returns all lines joined with newlines.
+// InvertedLines counts the lines decoded (at least in part) in inverted polarity.
+func (r Record) InvertedLines() int {
+	n := 0
+	for _, l := range r.Lines {
+		if l.Inv {
+			n++
+		}
+	}
+	return n
+}
+
 func (r Record) Text() string {
 	ts := make([]string, len(r.Lines))
 	for i, l := range r.Lines {
@@ -133,6 +145,7 @@ type Filter struct {
 	B1s          map[string]bool // nil = any; else only these ID letters
 	Rcvs         map[int]bool    // nil = any; else only these decoding channels (1 = the first)
 	Kinds        map[string]bool // nil = any; else only these kinds (message, incomplete, fragment)
+	Inverted     bool            // only records with lines decoded in inverted polarity
 	B2s          map[string]bool // nil = any; else only these subject letters
 	Serial       string          // "" = any; else only this message number (two digits)
 	StationIDs   map[int]bool    // nil = any; else only records named for these stations (their place in the table)
@@ -167,6 +180,8 @@ func (f Filter) match(r *Record) bool {
 	case f.Rcvs != nil && !f.Rcvs[r.Rcv+1]:
 		return false
 	case f.Kinds != nil && !f.Kinds[r.Kind]:
+		return false
+	case f.Inverted && r.InvertedLines() == 0:
 		return false
 	case f.B2s != nil && !f.B2s[r.B2]:
 		return false

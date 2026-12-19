@@ -78,6 +78,7 @@ type filterIn struct {
 	MaxKm     string `json:"max_km,omitempty" jsonschema:"only stations closer than this (km)"`
 	Unid      *bool  `json:"unidentified,omitempty" jsonschema:"true: only messages whose station is not known"`
 	OmitUnid  *bool  `json:"omit_unidentified,omitempty" jsonschema:"true: leave out messages whose station is not known"`
+	Inverted  bool   `json:"inverted,omitempty" jsonschema:"true: only messages with lines decoded in inverted polarity (mark and space the other way round)"`
 	NoPresetT bool   `json:"ignore_preset_times,omitempty" jsonschema:"true: use the preset's other settings but not its From and To"`
 }
 
@@ -131,6 +132,9 @@ func presetValues(p *presets.Filter) url.Values {
 	}
 	if p.Omit {
 		q.Set("omitunid", "1")
+	}
+	if p.Inv {
+		q.Set("inv", "1")
 	}
 	return q
 }
@@ -212,6 +216,9 @@ func (s *Server) mcpFilter(in filterIn, now time.Time) (store.Filter, applied, e
 		if *in.OmitUnid {
 			q.Set("omitunid", "1")
 		}
+	}
+	if in.Inverted {
+		q.Set("inv", "1")
 	}
 	f, err := logFilterZ(q, true, s.zone(), now)
 	if err != nil {
@@ -315,12 +322,13 @@ type rowOut struct {
 	Quality   float64 `json:"quality"`
 	Comment   string  `json:"comment,omitempty"`
 	Lines     int     `json:"lines"`
+	Inverted  int     `json:"inverted_lines,omitempty"` // lines decoded in inverted polarity
 }
 
 func row(r store.Record) rowOut {
 	return rowOut{ID: r.ID, Received: utcText(r.Received), FreqKHz: store.KHz(r.Channel), Rcv: r.Rcv + 1, B1: r.B1, B2: r.B2, Serial: r.Serial,
 		NavArea: r.NavArea, Station: r.Station, StationID: r.StationID, Km: math.Round(r.DistanceKm), Kind: r.Kind,
-		Quality: math.Round(float64(r.Quality)), Comment: r.Comment, Lines: len(r.Lines)}
+		Quality: math.Round(float64(r.Quality)), Comment: r.Comment, Lines: len(r.Lines), Inverted: r.InvertedLines()}
 }
 
 type searchOut struct {
@@ -392,6 +400,7 @@ type getOut struct {
 	Raw        string        `json:"raw_text,omitempty"`      // the lines as received, when the operator revised some
 	Corrected  string        `json:"autocorrected,omitempty"` // the body after word autocorrection
 	Revisions  int           `json:"revisions"`
+	InvLines   []int         `json:"inverted_line_numbers,omitempty"` // 0-based: lines decoded in inverted polarity
 	Reversals  []reversalOut `json:"possible_shift_reversals,omitempty"`
 	Ident      *identOut     `json:"identification,omitempty"`
 }
@@ -406,6 +415,9 @@ func (s *Server) toolGet(ctx context.Context, tok mcpToken, in getIn) (getOut, e
 	raw := make([]string, len(rec.Lines))
 	for i, l := range rec.Lines {
 		raw[i] = l.Text
+		if l.Inv {
+			out.InvLines = append(out.InvLines, i)
+		}
 	}
 	if len(rec.Revs) > 0 {
 		out.Text = strings.Join(rec.EffectiveLines(), "\n")

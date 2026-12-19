@@ -173,7 +173,7 @@ func toStore(r segment.Record, cfg config.Config, wallAt func(float64) time.Time
 		Kind: r.Kind.String(), B1: r.B1, B2: r.B2, Serial: r.Serial, StartFix: r.StartFix, Quality: store.F2(r.Quality), Comment: comment,
 	}
 	for _, l := range r.Lines {
-		rec.Lines = append(rec.Lines, store.Line{Time: wallAt(l.StreamS), Quality: store.F2(l.Quality), Text: l.Text})
+		rec.Lines = append(rec.Lines, store.Line{Time: wallAt(l.StreamS), Quality: store.F2(l.Quality), Text: l.Text, Inv: l.Inv})
 	}
 	return rec
 }

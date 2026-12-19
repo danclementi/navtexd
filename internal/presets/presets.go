@@ -57,6 +57,7 @@ type Filter struct {
 	KMax    string `json:"kmax"`
 	Unid    bool   `json:"unid"`
 	Omit    bool   `json:"omit"`
+	Inv     bool   `json:"inv,omitempty"` // only records with lines decoded in inverted polarity
 }
 
 var pickRE = regexp.MustCompile(`^[A-Za-z0-9.,*?\- ]*$`)

@@ -767,6 +767,10 @@ header[hidden] { display: none; }
 /* the Review body lives in its tab; the pop-up borrows it (see log.js) */
 #rv-body, #rv-host { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 #tab-review #ld-close { display: none; }
+/* inverted polarity: the Log's Pol column, a badge by the frequency in the Review, and the time stamps of those lines */
+#log-table td.inv { color: color-mix(in srgb, var(--warn) 65%, var(--ink)); font-weight: 600; }
+#rv-body .invb { font-size: 11px; padding: 0 5px; border-radius: 3px; border: 1px solid currentColor; color: color-mix(in srgb, var(--warn) 65%, var(--ink)); }
+#rec-text .ln.inv .pfx { color: #e8b040; }
 /* the Review's toolbar: the Log's icon buttons; the position text after them, so nothing moves when it changes */
 #rv-body .rvhead { gap: 4px; padding: 6px 10px; flex-wrap: nowrap; }
 #rv-body .rvhead .rvtitle { margin-left: 8px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }

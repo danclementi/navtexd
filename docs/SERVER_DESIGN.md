@@ -847,3 +847,21 @@ Design and later stages: `docs/MCP_DESIGN.md`. Help page: `web/docs/assistants.h
   field, or Shift + right-click, gives the browser's menu.
 - The menu element is the Log's (`ctx`, rendering split into `ctxRender`, which also draws tick items); it is moved into the
   pop-up while the pop-up is open (a modal dialog is drawn above everything outside it) and back to the body for the list.
+
+## 70. Inverted polarity in the log
+
+- With `decoder.polarity` on auto the decoder locks either way round; a lock with `Pol = -1` (mark = the lower tone) means
+  the text was decoded inverted. The engine passes each lock's polarity to the segmenter (`Segmenter.SetInverted`), which
+  keeps a flag per buffered character next to its time; a line is marked (`segment.Line.Inv`, stored as `store.Line.Inv`,
+  JSON `inv`) when any of its characters was decoded inverted. An empty line takes the state of the moment, so a message
+  decoded inverted throughout has every line marked. Lines cut in two (Cut) keep their flag.
+- No schema change: the flag is in the record's JSON (bodies.data). `Record.InvertedLines()` counts the lines; the list
+  form of a record has `inv` (that count); the filter `inv=1` (`store.Filter.Inverted`) selects records with such a line,
+  in SQL with `json_each` over the lines (the query then joins bodies, as for a text search) and in `match`. Presets keep
+  it (`inv`), the assistants have it (log_search `inverted`, the row's `inverted_lines`, log_get
+  `inverted_line_numbers`).
+- UI: Log column *Pol* (`inv`), a badge *inverted* by the frequency in the Review with the count in its tooltip, the time
+  stamps of those lines coloured in the text (`.ln.inv .pfx`), and *Inverted polarity* in the filter dialog.
+- Older records carry no flag (the polarity was not recorded).
+- Checked end to end with a clip whose I/Q was conjugated (spectrum mirrored): the decoder locked at pol=-1 and every line
+  of both messages was marked; the same clip unmirrored marks nothing.

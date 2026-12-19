@@ -512,6 +512,9 @@ func (e *Engine) handleSitor(evs []sitor.Event) {
 			e.seg.Feed(ev.Text, ts)
 			continue
 		}
+		if ev.Kind == sitor.EvLock { // the lines that follow are marked when the mark is the lower tone
+			e.seg.SetInverted(ev.Pol < 0)
+		}
 		e.status(ev.String())
 	}
 }

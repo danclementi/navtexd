@@ -1,6 +1,7 @@
 package segment
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -123,5 +124,27 @@ func TestFullWidthEnd(t *testing.T) {
 		"\nZCZC FA57\n", "2611171449\n", "ABCDEF\n", "AIZAIZAIZAIZ\n", "\n", "\nZCZC FA53\n", "x\n", "cut short\n")
 	if len(recs) != 2 || recs[0].Kind != Message || recs[1].Kind != Incomplete {
 		t.Fatalf("records %+v", recs)
+	}
+}
+
+// Lines decoded after a lock in inverted polarity are marked; a line that mixes both is marked too.
+func TestInvertedLinesAreMarked(t *testing.T) {
+	var got []Record
+	s := New(DefaultConfig(), nil, func(r Record) { got = append(got, r) })
+	s.Feed("ZCZC FA01\nFIRST LINE\nSECOND ", 1)
+	s.SetInverted(true)
+	s.Feed("HALF\nTHIRD LINE\n", 2)
+	s.SetInverted(false)
+	s.Feed("FOURTH LINE\nNNNN", 3)
+	if len(got) != 1 {
+		t.Fatalf("%d records", len(got))
+	}
+	var inv []bool
+	for _, l := range got[0].Lines {
+		inv = append(inv, l.Inv)
+	}
+	want := []bool{false, false, true, true, false, false}
+	if fmt.Sprint(inv) != fmt.Sprint(want) {
+		t.Errorf("inverted lines %v, want %v (%q)", inv, want, got[0].Text())
 	}
 }

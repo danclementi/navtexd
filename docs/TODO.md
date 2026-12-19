@@ -9,11 +9,6 @@ A running list. Move finished items to the bottom or delete them.
 - **Coverage** (December 2026): `source` 22 %, `app` about 50 %, `catalog` 65 %, `server` 72 %, `capture` none (it needs a
   sound card); the rest is above 75 %. `app` tests can now replace the input with `openSource` (see `lifecycle_test.go`).
 - **Retest** the packet-loss burst reporting on the other radios.
-- **Inverted polarity in the log:** when a message (or part of one) was decoded with the tones the other way round (the
-  decoder locked at polarity -1, as with a receiver in LSB or a mirrored I/Q input), say so in its record: e.g. a mark in
-  the Log row and the Review fields, and a line in the record's details (which polarity, for which lines if it changed
-  within the message). The decoder knows the polarity of each lock; it has to be carried with the lines into the record.
-  Also usable in a filter and by the assistants (log_get).
 - **Review: the message's look.** Some users object to the teletype appearance (bright text on black). Offer a quieter
   theme (e.g. dark text on the page's own background, or follow light/dark mode), carefully: the text pane also shows
   keyword highlights, autocorrected words, reversal candidates and accepted reversals, and each must stay distinct

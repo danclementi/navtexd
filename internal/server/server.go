@@ -195,13 +195,14 @@ type recordMsg struct {
 	Score     float64 `json:"sc,omitempty"` // identification score (points); 0 when not identified
 	Lines     int     `json:"lines"`
 	Rcv       int     `json:"rcv,omitempty"` // decoding channel that received it (0 = the first)
+	Inv       int     `json:"inv,omitempty"` // lines decoded in inverted polarity
 }
 
 // brief is the list / event form of a record; distance and bearing only when withDist.
 func brief(r store.Record, withDist bool) recordMsg {
 	m := recordMsg{ID: r.ID, Version: r.Version, Channel: store.KHz(r.Channel), Received: r.Received.UnixMilli(), End: r.End.UnixMilli(), Kind: r.Kind,
 		B1: r.B1, B2: r.B2, Serial: r.Serial, NavArea: r.NavArea, StationID: r.StationID, Station: r.Station, Quality: float64(r.Quality),
-		Comment: r.Comment, Manual: r.Manual, Method: r.IdentMethod, Score: float64(r.IdentScore), Lines: len(r.Lines), Rcv: r.Rcv}
+		Comment: r.Comment, Manual: r.Manual, Method: r.IdentMethod, Score: float64(r.IdentScore), Lines: len(r.Lines), Rcv: r.Rcv, Inv: r.InvertedLines()}
 	if withDist {
 		m.Km, m.Bearing = r.DistanceKm, r.BearingDeg
 	}

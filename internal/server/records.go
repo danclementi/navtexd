@@ -154,7 +154,7 @@ func logFilter(q url.Values, withDist bool) (store.Filter, error) {
 // logFilterZ is logFilter with the receiver's zone and the time "today" is taken from: a From or To that starts "local:" is
 // in the receiver's zone and may be relative (see parseWhen).
 func logFilterZ(q url.Values, withDist bool, z when.Zone, now time.Time) (store.Filter, error) {
-	f := store.Filter{Text: q.Get("text"), B1: q.Get("b1"), Newest: q.Get("order") == "newest", Unidentified: q.Get("unid") == "1"}
+	f := store.Filter{Text: q.Get("text"), B1: q.Get("b1"), Newest: q.Get("order") == "newest", Unidentified: q.Get("unid") == "1", Inverted: q.Get("inv") == "1"}
 	if v := q.Get("freq"); v != "" { // kHz (4209.5), or a list: 490,518
 		f.Channels = map[int]bool{}
 		for _, t := range strings.Split(v, ",") {

@@ -52,10 +52,10 @@ func cutRecord(rec store.Record, line, col int) (a, b store.Record, notes []stri
 			lb, sb = append(lb, l), append(sb, src{i, 0})
 		default:
 			if cb > 0 {
-				la, sa = append(la, store.Line{Time: l.Time, Quality: l.Quality, Text: text[:cb]}), append(sa, src{i, 0})
+				la, sa = append(la, store.Line{Time: l.Time, Quality: l.Quality, Text: text[:cb], Inv: l.Inv}), append(sa, src{i, 0})
 			}
 			if cb < len(text) {
-				lb, sb = append(lb, store.Line{Time: at, Quality: l.Quality, Text: text[cb:]}), append(sb, src{i, cb})
+				lb, sb = append(lb, store.Line{Time: at, Quality: l.Quality, Text: text[cb:], Inv: l.Inv}), append(sb, src{i, cb})
 			}
 		}
 	}
