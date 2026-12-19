@@ -269,7 +269,7 @@ div.midbox.grp { flex: 1 1 auto; }
 .linkbtn { border: 0; background: none; padding: 0 2px; color: var(--accent); text-decoration: underline dotted; cursor: pointer; font: inherit; }
 
 /* ---- header regrouped: clock under the dials, mini spectrum in the middle, controls on the right ---- */
-:root { --msg-ink: #8cf0a0; --msg-bg: #0f1722; --entry: #ffffff; --tabline: #8a94a6; --mono: ui-monospace, "Cascadia Mono", Consolas, "Liberation Mono", "Courier New", monospace; }
+:root { --msg-ink: #8cf0a0; --msg-bg: #0f1722; --msg-cand: #f0a0e8; --msg-inv: #e8b040; --msg-kw: #84772a; --msg-zap: #2fb36a; --msg-zapbg: #23744f; --entry: #ffffff; --tabline: #8a94a6; --mono: ui-monospace, "Cascadia Mono", Consolas, "Liberation Mono", "Courier New", monospace; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --entry: #0d1117; --tabline: #5d6b82; } }
 #grp-main { flex-direction: column; align-items: stretch; gap: 5px; flex: 0 0 auto; }
 .mainrow { display: flex; align-items: center; gap: 8px; }
@@ -292,7 +292,22 @@ div.midbox.grp { flex: 1 1 auto; }
 input.entry, #c-comment { background: var(--entry); color: var(--ink); border: 2px inset var(--line); border-radius: 3px; padding: 3px 6px; font: inherit; }
 .tickerrow { display: flex; gap: 6px; align-items: center; margin-bottom: 4px; }
 .tickerrow .ticker { flex: 1 1 auto; min-width: 0; }
-#msg-color { width: 28px; height: 28px; padding: 0; border: 1px solid var(--line); border-radius: 4px; background: none; cursor: pointer; }
+/* the message colours: a swatch button in the header and its panel */
+.msgschemewrap { position: relative; flex: none; display: inline-flex; }
+.msgscheme { width: 34px; height: 28px; padding: 0; border: 1px solid var(--line); border-radius: 4px; font: 600 13px var(--mono); color: var(--sw-ink, var(--msg-ink)); background: var(--sw-bg, var(--msg-bg)); cursor: pointer; }
+.msgschemep { position: absolute; z-index: 60; top: calc(100% + 4px); right: 0; width: 430px; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 20px rgba(0, 0, 0, .3); }
+.msgschemep[hidden] { display: none; }
+.msgph { font-weight: 600; }
+.msgpresets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.msgpreset { display: flex; align-items: center; gap: 6px; padding: 3px 6px; border: 1px solid var(--line); border-radius: 4px; background: none; color: var(--ink); cursor: pointer; text-align: left; font-size: 12px; }
+.msgpreset.on, .msgcustom.on { outline: 2px solid var(--accent, #38a0e8); outline-offset: 1px; }
+.msgsw { display: inline-block; width: 30px; text-align: center; font: 600 12px var(--mono); border-radius: 3px; padding: 1px 0; }
+.msgcustom { display: flex; align-items: center; gap: 12px; padding: 4px 6px; border-radius: 4px; }
+.msgcustom input[type=color] { width: 34px; height: 24px; padding: 0; border: 1px solid var(--line); border-radius: 4px; background: none; vertical-align: middle; cursor: pointer; }
+.msgcr { margin-left: auto; min-width: 12em; text-align: right; }
+.msgcr.bad { color: var(--err, #d33); font-weight: 600; }
+pre.msgsample { flex: none; height: auto; min-height: 0; margin: 0; padding: 6px 8px; font: 12px var(--mono); background: var(--msg-bg); color: var(--msg-ink); border: 1px solid var(--spec-grid); border-radius: 4px; white-space: pre; overflow: hidden; }
+.msgfoot { display: flex; justify-content: flex-end; }
 @media (max-width: 1000px) { .hdrrow { flex-wrap: wrap; } }
 
 /* message text: teleprinter style */
@@ -369,8 +384,7 @@ footer.schedbar { position: static; flex: 0 0 auto; width: 100%; }
 
 /* revisions, record dialog, report controls, mini scale toggle */
 .revd { background: color-mix(in srgb, #f2c230 30%, transparent); border-bottom: 1px dashed #f2c230; cursor: help; }
-#rec-text .revd { --cand: #f0a0e8; background: var(--cand); color: var(--msg-bg); border-bottom: 0; border-radius: 2px; } /* as the candidate was marked before it was accepted */
-@supports (color: hsl(from red h s l)) { #rec-text .revd { --cand: hsl(from var(--msg-ink) calc(h + 150) s l); } }
+#rec-text .revd, .msgsample .revd { background: var(--msg-cand); color: var(--msg-bg); border-bottom: 0; border-radius: 2px; } /* as the candidate was marked before it was accepted */
 textarea#rev-out { font-family: var(--mono); font-size: 13px; }
 #rev-list { margin: 4px 0; }
 fieldset.radios { display: inline-flex; align-items: center; gap: 10px; margin: 0; padding: 2px 10px 4px; border-radius: 6px; }
@@ -612,9 +626,8 @@ nav #helplink { margin-left: auto; display: flex; align-items: center; border: 2
 nav #helplink:hover { color: var(--ink); }
 
 /* stretches that look as if decoded in the wrong shift, and the view of all text reversed */
-#rec-text .cand { --cand: #f0a0e8; background: var(--cand); color: var(--msg-bg); border-radius: 2px; cursor: pointer; } /* reverse video like .fix, with the picked text colour turned 150 degrees round the colour wheel */
-@supports (color: hsl(from red h s l)) { #rec-text .cand { --cand: hsl(from var(--msg-ink) calc(h + 150) s l); } }
-#rec-text .cand:hover { filter: brightness(1.15); box-shadow: 0 0 0 1px var(--cand); }
+#rec-text .cand, .msgsample .cand { background: var(--msg-cand); color: var(--msg-bg); border-radius: 2px; cursor: pointer; } /* reverse video like .fix, with the picked text colour turned 150 degrees round the colour wheel */
+#rec-text .cand:hover { filter: brightness(1.15); box-shadow: 0 0 0 1px var(--msg-cand); }
 #rec-text .cand .vis::after { color: var(--msg-bg); }
 #rec-text .vis { position: relative; color: transparent; }
 #rec-text .vis::after { content: attr(data-v); position: absolute; left: 0; top: 0; color: var(--msg-ink); white-space: pre; pointer-events: none; -webkit-user-select: none; user-select: none; }
@@ -640,8 +653,8 @@ nav #helplink:hover { color: var(--ink); }
 #rv-body .whytot, #rv-body .bdg { white-space: pre; font-family: var(--mono, monospace); font-size: 12px; }
 #rv-body .bdg { border: 1px solid var(--line); border-radius: 9px; padding: 0 7px; line-height: 15px; cursor: help; }
 #rv-body .bdg.strike { text-decoration: line-through; color: var(--dim); }
-#rec-text mark.kwhit { background: color-mix(in srgb, #e8c020 55%, transparent); color: inherit; border-radius: 2px; }
-#rec-text mark.zhit { color: inherit; border-radius: 2px; background: color-mix(in srgb, #2fb36a 62%, transparent); box-shadow: 0 0 0 1px #2fb36a; } /* ZCZC / NNNN marks: three or four of the four characters are right */
+#rec-text mark.kwhit, .msgsample mark.kwhit { background: var(--msg-kw); color: inherit; border-radius: 2px; }
+#rec-text mark.zhit, .msgsample mark.zhit { color: inherit; border-radius: 2px; background: var(--msg-zapbg); box-shadow: 0 0 0 1px var(--msg-zap); } /* ZCZC / NNNN marks: three or four of the four characters are right */
 
 
 /* the filter dialog: pick lists on the left, everything else in one grid on the right; the buttons are in the heading */
@@ -770,7 +783,7 @@ header[hidden] { display: none; }
 /* inverted polarity: the Log's Pol column, a badge by the frequency in the Review, and the time stamps of those lines */
 #log-table td.inv { color: color-mix(in srgb, var(--warn) 65%, var(--ink)); font-weight: 600; }
 #rv-body .invb { font-size: 11px; padding: 0 5px; border-radius: 3px; border: 1px solid currentColor; color: color-mix(in srgb, var(--warn) 65%, var(--ink)); }
-#rec-text .ln.inv .pfx { color: #e8b040; }
+#rec-text .ln.inv .pfx, .msgsample .ln.inv .pfx { color: var(--msg-inv); }
 /* the Review's toolbar: the Log's icon buttons; the position text after them, so nothing moves when it changes */
 #rv-body .rvhead { gap: 4px; padding: 6px 10px; flex-wrap: nowrap; }
 #rv-body .rvhead .rvtitle { margin-left: 8px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }

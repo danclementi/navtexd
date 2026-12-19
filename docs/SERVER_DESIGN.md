@@ -865,3 +865,24 @@ Design and later stages: `docs/MCP_DESIGN.md`. Help page: `web/docs/assistants.h
 - Older records carry no flag (the polarity was not recorded).
 - Checked end to end with a clip whose I/Q was conjugated (spectrum mirrored): the decoder locked at pol=-1 and every line
   of both messages was marked; the same clip unmirrored marks nothing.
+
+## 71. Message text colours: presets and a background colour
+
+- `msgcolors.js` (replaces the text-colour swatch in app.js): an *Aa* button at the end of the ticker (drawn in the
+  current pair) opens a panel with five presets (Teletype, the default and the look navtexd always had; Amber; Night blue;
+  Paper; Daylight), a text and a background colour picker, the WCAG contrast of the pair (warning below 4.5:1), a sample
+  with every kind of mark, and a reset. Kept per browser in localStorage (`nx-msgscheme`, `nx-msgcolor` as before,
+  `nx-msgbg`; nothing is stored for the default), so the Options "Defaults for new browsers" carry it. A colour picked
+  before there were presets is read as a custom pair. The pair does not follow the page's light or dark mode.
+- The pair drives `--msg-ink` and `--msg-bg`, which every message-text area already used (ticker, current text, Log
+  pane, Review, report text, report editor, reverse box).
+- The marks get variables of their own, set from the pair: `--msg-cand` (reversal candidates and accepted reversals,
+  solid, with the background colour as text), `--msg-inv` (time stamps of inverted lines), `--msg-kw` (keyword tint),
+  `--msg-zap` / `--msg-zapbg` (ZCZC / NNNN ring and tint). Autocorrected words stay in reverse video. `derive()` works in
+  OKLCH: each mark takes a hue turned from the text's hue (a grey text counts as green: 145°) by 150° (candidates), 60°
+  (inverted), 100° (keywords) and 250° (ZCZC), at the text's lightness moved toward the middle as far as the mark keeps
+  5:1 against the background, chroma 0.17 reduced into sRGB; the tints take as much of their hue as keeps the text on
+  them at 4.5:1 (15 to 40 %). Shapes keep them apart too: solid box, tinted box, ring, coloured time stamp.
+- Teletype keeps its old mark colours exactly (yellow keywords, green ZCZC ring, amber inverted stamps, candidates as the
+  text's HSL hue turned 150°); its keyword tint is 3.3:1, as before. The derived presets give, against what each mark sits
+  on: text 10.9 to 18.9:1, candidates about 5:1, keywords 6.2 to 10.5:1, ZCZC 7.1 to 12.1:1, inverted stamps about 5.4:1.

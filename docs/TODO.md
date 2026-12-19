@@ -9,10 +9,6 @@ A running list. Move finished items to the bottom or delete them.
 - **Coverage** (December 2026): `source` 22 %, `app` about 50 %, `catalog` 65 %, `server` 72 %, `capture` none (it needs a
   sound card); the rest is above 75 %. `app` tests can now replace the input with `openSource` (see `lifecycle_test.go`).
 - **Retest** the packet-loss burst reporting on the other radios.
-- **Review: the message's look.** Some users object to the teletype appearance (bright text on black). Offer a quieter
-  theme (e.g. dark text on the page's own background, or follow light/dark mode), carefully: the text pane also shows
-  keyword highlights, autocorrected words, reversal candidates and accepted reversals, and each must stay distinct
-  and readable in every theme (check contrast in light and dark mode).
 
 ## Next (after the v0.12 code review, SERVER_DESIGN section 59)
 - **An end-to-end check through the Runner:** the record queue was checked by decoding the corpus clips through a Runner

@@ -62,7 +62,23 @@
     <label class="field grow">Access token <input id="tok" type="password" autocomplete="current-password"></label>
     <button id="b-login">Unlock</button>
   </div>
-  <div class="tickerrow"><div id="ticker" class="ticker" title="Latest decoded text"></div><input id="msg-color" type="color" value="#8cf0a0" title="Colour of the message text"></div>
+  <div class="tickerrow"><div id="ticker" class="ticker" title="Latest decoded text"></div><span class="msgschemewrap"><button id="msg-scheme" type="button" class="msgscheme" aria-haspopup="true" aria-expanded="false" title="Colours of the message text: presets, or a text and a background colour of your own (kept in this browser)">Aa</button>
+    <div id="msg-schemep" class="msgschemep" hidden>
+      <div class="msgph">Message text colours <span class="small dim">(this browser)</span></div>
+      <div id="msg-presets" class="msgpresets"></div>
+      <div id="msg-custom" class="msgcustom">
+        <label class="small">Text <input id="msg-color" type="color" value="#8cf0a0" title="Colour of the message text"></label>
+        <label class="small">Background <input id="msg-bgcolor" type="color" value="#0f1722" title="Background of the message text"></label>
+        <span id="msg-contrast" class="small msgcr"></span>
+      </div>
+      <pre id="msg-sample" class="msgsample" title="How the text and its marks look"><span class="ln"><span class="pfx">2026-12-07 20:49:33 94&gt; </span>ZCZC FA94</span>
+<span class="ln"><span class="pfx">2026-12-07 20:49:35 95&gt; </span><mark class="kwhit" title="keyword">BANGKOK</mark> RADIO</span>
+<span class="ln"><span class="pfx">2026-12-07 20:49:39 93&gt; </span>GALE <span class="fix" title="autocorrected">WARNING</span> NR 12</span>
+<span class="ln"><span class="pfx">2026-12-07 20:49:44 71&gt; </span>POSITION <span class="cand" title="reversal candidate">TU-YQ</span> <span class="revd" title="accepted reversal">53-16N</span></span>
+<span class="ln inv"><span class="pfx" title="decoded in inverted polarity">2026-12-07 20:49:47 90&gt; </span>DECODED INVERTED</span>
+<span class="ln"><span class="pfx">2026-12-07 20:49:52 95&gt; </span><mark class="zhit" title="ZCZC / NNNN mark">NNNN</mark></span></pre>
+      <div class="msgfoot"><button id="msg-reset" type="button" class="small">Teletype (default)</button></div>
+    </div></span></div>
   </div>
 </header>
 <nav id="tabs">
@@ -482,6 +498,7 @@
 </footer>
 <script src="prefs.js"></script>
 <script src="app.js"></script>
+<script src="msgcolors.js"></script>
 <script src="replist.js"></script>
 <script src="grid.js"></script>
 <script src="markers.js"></script>

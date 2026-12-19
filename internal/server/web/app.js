@@ -1017,18 +1017,6 @@
   $("log-level").onchange = $("log-follow").onchange = renderLog;
   $("log-filter").oninput = renderLog;
 
-  // colour of the message text (ticker, current text, log text): a per-browser choice
-  (() => {
-    const inp = $("msg-color"), key = "nx-msgcolor";
-    let c = "#8cf0a0";
-    try { c = localStorage.getItem(key) || c; } catch (e) { /* no storage */ }
-    const apply = (v) => { document.documentElement.style.setProperty("--msg-ink", v); inp.value = v; };
-    apply(c);
-    inp.oninput = () => { apply(inp.value); try { localStorage.setItem(key, inp.value); } catch (e) { /* no storage */ } };
-    inp.ondblclick = () => { apply("#8cf0a0"); try { localStorage.removeItem(key); } catch (e) { /* no storage */ } };
-    inp.title = "Colour of the message text (double-click for the default)";
-  })();
-
   connect();
   setTimeout(loadDevices, 800);
   setInterval(() => { if (state.role === "admin" && !NX.knownRadios) loadDevices(); }, 5000);
