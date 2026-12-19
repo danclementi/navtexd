@@ -829,3 +829,21 @@ Design and later stages: `docs/MCP_DESIGN.md`. Help page: `web/docs/assistants.h
   now counting every start by itself) tells the channels that share it that it is starting again; they wait, without a
   time limit, until the owner offers its input again (`waitOwnerInput`) and then start again too.
 - Tests: `reopen_test.go` (stall, a failed reopening, recovery, the log lines; option off; a shared input), with -race.
+
+## 69. Review: toolbar and right-click menu
+
+- The Review header (tab and pop-up, the same `#rv-body`) uses the Log's icon buttons (`.tb`): *earlier*, *later* | *undo*,
+  *delete*, *cut…* | *copy*, *to report* | *view*, *more*, then the position text, and *close* in the pop-up. The text comes
+  after the buttons, so a longer text never moves them; *copy* and *to report* are disabled (not hidden) at the end of the
+  list. Below 1000 px only the icons are shown.
+- *view* opens a panel with the display settings that used to stand beside the reverse box (show autocorrections, reversal
+  candidates, mark ZCZC / NNNN, reverse all text) and *advance on removal* (was in the header); the check boxes keep their
+  ids and handlers. The reverse box now has the full width. *Copy all* became a menu item ("Copy text with time stamps").
+- The right-click menu (`rvMenu` in log.js; also the Menu key and *more*) lists everything that can be done with the record:
+  steps, copying (selection, text, one paragraph, with time stamps, record number), add to report, accept the reversal in
+  the box or all candidates, put back all received text, the identification (Why? as a tick item, identify again, the
+  three best candidates, keep unidentified, focus B1 / NAVAREA, comment or the station list), cut, undo, delete, the view
+  settings as tick items, and close. Items an operator may not use are shown disabled with the reason. Right-click in a
+  field, or Shift + right-click, gives the browser's menu.
+- The menu element is the Log's (`ctx`, rendering split into `ctxRender`, which also draws tick items); it is moved into the
+  pop-up while the pop-up is open (a modal dialog is drawn above everything outside it) and back to the body for the list.

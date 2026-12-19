@@ -767,6 +767,17 @@ header[hidden] { display: none; }
 /* the Review body lives in its tab; the pop-up borrows it (see log.js) */
 #rv-body, #rv-host { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 #tab-review #ld-close { display: none; }
+/* the Review's toolbar: the Log's icon buttons; the position text after them, so nothing moves when it changes */
+#rv-body .rvhead { gap: 4px; padding: 6px 10px; flex-wrap: nowrap; }
+#rv-body .rvhead .rvtitle { margin-left: 8px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+#rv-body .rvhead .tb .ic { width: 20px; height: 20px; }
+.rvviewwrap { position: relative; flex: none; display: inline-flex; }
+.rvviewp { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; min-width: 15em; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 20px rgba(0, 0, 0, .25); }
+.rvviewp[hidden] { display: none; }
+.rvviewp hr { width: 100%; margin: 2px 0; border: 0; border-top: 1px solid var(--line); }
+.rvviewp label { white-space: nowrap; }
+.ctx .ctxh { padding: 4px 12px 2px; color: var(--dim); font-size: 11px; }
+@media (max-width: 1000px) { #rv-body .rvhead .tb span { display: none; } #rv-body .rvhead .tb { width: 36px; height: 36px; } }
 #rv-body #rec-text:empty::before { content: "No record selected"; color: var(--dim); }
 
 /* the list's columns: drag to move, the right edge to resize */

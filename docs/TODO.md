@@ -14,10 +14,6 @@ A running list. Move finished items to the bottom or delete them.
   the Log row and the Review fields, and a line in the record's details (which polarity, for which lines if it changed
   within the message). The decoder knows the polarity of each lock; it has to be carried with the lines into the record.
   Also usable in a filter and by the assistants (log_get).
-- **Review tab and pane: less crowded.** Too many controls and fields at once; regroup them, keep the fields that are
-  used most in view and move the rest out of the way (nothing may move or change size when an operation is done).
-- **Review: right-click menu** with every operation that can be done there (station, B1/NAVAREA, comment, reverse,
-  accept reversals, undo, delete, copy, report, previous/next...), as the Log tab already has (SERVER_DESIGN section 47).
 - **Review: the message's look.** Some users object to the teletype appearance (bright text on black). Offer a quieter
   theme (e.g. dark text on the page's own background, or follow light/dark mode), carefully: the text pane also shows
   keyword highlights, autocorrected words, reversal candidates and accepted reversals, and each must stay distinct

@@ -845,7 +845,7 @@
       $("rec-title").textContent = L.rec && !L.end ? `${L.rec.kind} ${rk} of ${S.items.length} (selection)` : "";
       $("ld-prev").disabled = !canStep(earlier());
       $("ld-next").disabled = !canStep(-earlier());
-      $("ld-report").hidden = L.end; $("ld-copy").hidden = $("ld-copyall").hidden = L.end;
+      $("ld-report").disabled = $("ld-copy").disabled = L.end || !L.rec;
       syncDelete();
       return;
     }
@@ -855,7 +855,7 @@
     $("rec-title").textContent = L.rec ? `${L.rec.kind}${where}` : "";
     $("ld-prev").disabled = !canStep(earlier());
     $("ld-next").disabled = !canStep(-earlier());
-    $("ld-report").hidden = L.end; $("ld-copy").hidden = $("ld-copyall").hidden = L.end;
+    $("ld-report").disabled = $("ld-copy").disabled = L.end || !L.rec;
     syncDelete();
   }
   // (not while all the text is shown reversed: it is too easy to forget that, and to take the message for garbage)
@@ -1014,7 +1014,10 @@
     for (let i = r.lines.length; i < ls.length; i++) out.push(ls[i]); // (more lines than were received: a Chinese text is wrapped anew)
     return out.join("\n").replace(/\s+$/, "");
   };
-  const copyDone = (btn) => { if (btn) { const t = btn.dataset.t || btn.textContent; btn.dataset.t = t; btn.textContent = "Copied"; setTimeout(() => { btn.textContent = t; }, 1200); } };
+  const copyDone = (btn) => {
+    const lab = btn && (btn.querySelector("span") || btn); // (a toolbar button keeps its icon; its label says it for a moment)
+    if (lab) { const t = lab.dataset.t || lab.textContent; lab.dataset.t = t; lab.textContent = "copied"; setTimeout(() => { lab.textContent = t; }, 1200); }
+  };
   const copyPlain = async (btn, join) => { if (!L.rec) return; await copyText(plainText(L.rec, join)); copyDone(btn); };
   const copyAll = async (btn) => { if (!L.rec) return; await copyText(stampedText(L.rec)); copyDone(btn); };
   function ctxBuild(ids) {
@@ -1041,11 +1044,19 @@
     sep();
     item("Columns\u2026", "", () => G.menu(ctxAt.x, ctxAt.y));
     item("Select all", "Ctrl-A", () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "a", ctrlKey: true, bubbles: true, cancelable: true })));
+    ctxRender(rows, () => sc.focus({ preventScroll: true }));
+  }
+  // the menu's rows: {text, key, fn, off, tip}, {sep: true}, or a tick item {text, check: true, on, fn}; back() gives the
+  // focus back to where the menu was opened from
+  function ctxRender(rows, back) {
     while (rows.length && rows[rows.length - 1].sep) rows.pop();
     ctx.replaceChildren(...rows.map((r) => {
       if (r.sep) return el("hr", { role: "separator" });
-      const b = el("button", { type: "button", role: "menuitem", disabled: r.off, title: r.tip || "" }, el("span", { text: r.text }), el("span", { class: "k", text: r.key }));
-      b.onclick = () => { ctxClose(); sc.focus({ preventScroll: true }); r.fn(); };
+      if (r.head) return el("div", { class: "ctxh", text: r.text });
+      const b = el("button", { type: "button", role: r.check ? "menuitemcheckbox" : "menuitem", disabled: r.off, title: r.tip || "" },
+        el("span", { text: (r.check ? (r.on ? "\u2713 " : "\u2003") : "") + r.text }), el("span", { class: "k", text: r.key || "" }));
+      if (r.check) b.setAttribute("aria-checked", r.on ? "true" : "false");
+      b.onclick = (e) => { ctxClose(); back(); r.fn(e); };
       return b;
     }));
   }
@@ -1071,6 +1082,7 @@
     e.preventDefault();
     const id = Number(tr.dataset.id), i = Number(tr.dataset.i);
     if (!L.sel.has(id)) { L.anchor = i; await select(id); } // a click on a record outside the selection selects it, as in a file manager
+    document.body.append(ctx);
     ctxBuild(L.sel.size > 1 ? [...L.sel] : [id]);
     ctxShow(x, y);
   });
@@ -1085,6 +1097,70 @@
   document.addEventListener("contextmenu", (e) => { if (!ctx.hidden && !ctx.contains(e.target) && !$("logscroll").contains(e.target)) ctxClose(); }, true);
   window.addEventListener("blur", ctxClose); window.addEventListener("resize", ctxClose);
   $("logscroll").addEventListener("scroll", ctxClose, { passive: true });
+
+  // ---- the Review's menu: right-click anywhere in it (not in a field), the Menu key, or its "more" button ----
+  // Everything that can be done with the record on show. Shift + right-click gives the browser's own menu.
+  const tick = (id) => ({ check: true, on: $(id).checked, fn: () => { $(id).checked = !$(id).checked; $(id).dispatchEvent(new Event("change")); } });
+  function rvMenu(x, y) {
+    const r = L.rec && !L.end ? L.rec : null, adm = admin(), rows = [];
+    const item = (text, key, fn, off, tip) => rows.push({ text, key, fn, off: !!off, tip });
+    const sep = () => { if (rows.length && rows[rows.length - 1].sep !== true) rows.push({ sep: true }); };
+    const onlyAdm = adm ? "" : "Administrators only";
+    item("Earlier record", "\u2190", () => step(earlier()), !canStep(earlier()));
+    item("Later record", "\u2192", () => step(-earlier()), !canStep(-earlier()));
+    sep();
+    const selText = String(window.getSelection());
+    if (selText && $("rec-text").contains(window.getSelection().anchorNode)) item("Copy selected text", "Ctrl-C", () => copyText(selText));
+    item("Copy message text", "", () => copyPlain($("ld-copy")), !r, "Without the date, time and quality of each line");
+    item("Copy text as one paragraph", "Shift-click", () => copyPlain($("ld-copy"), true), !r);
+    item("Copy text with time stamps", "", () => copyAll(), !r);
+    item("Copy record number", "", () => copyText(NX.hex(r.id)), !r);
+    item("Add to report", "", () => addToReport([r.id]), !r);
+    sep();
+    const cands = r && $("rec-cand").checked ? pendingCands(r) : [], nc = cands.reduce((a, l) => a + l.length, 0);
+    if (!$("rev-apply").disabled) item("Accept the reversal in the box", "", () => $("rev-apply").click());
+    if (nc) item(`Accept all reversal candidates (${nc})`, "", () => $("rev-sug").querySelector("button").click(), !adm, onlyAdm);
+    if (r && r.rev && r.rev.length) item("Put back all received text", "", () => patch({ rev: { op: "clear" } }), !adm, "Undo every reversal the operator accepted in this record" + (adm ? "" : " (administrators only)"));
+    sep();
+    const why = r && r.why, wb = $("rec-info").querySelector(".whybtn");
+    if (wb) rows.push({ text: "Why? (how the station was worked out)", check: true, on: whyIsOpen(r), fn: () => wb.click() });
+    item("Identify again", "", () => patch({ reident: true }), !r || !adm, onlyAdm);
+    const best = why ? why.cands.filter((c) => !c.chosen).sort((a, b) => b.score - a.score).slice(0, 3) : [];
+    for (const c of best) item(`Use ${c.label}`, c.score.toFixed(1) + " pts", () => useCandidate(c.id), !adm, adm ? "Identify the record as this station" : onlyAdm);
+    if (r && r.sid) item("Keep unidentified", "", () => useCandidate(-1), !adm, onlyAdm);
+    const ins = $("rec-info").querySelectorAll("input");
+    item("Set B1 / NAVAREA\u2026", "", () => { const i = $("rec-info").querySelector("input.mini"); if (i) { i.focus(); i.select(); } }, !r || !adm, onlyAdm);
+    item("Edit comment\u2026", "", () => { const i = [...ins].find((x) => !x.classList.contains("mini")); if (i) i.focus(); }, !r || !adm, onlyAdm);
+    item("Other station\u2026", "", () => { const s = $("rec-info").querySelector(".ovr select"); if (s) { s.focus(); if (s.showPicker) try { s.showPicker(); } catch (e) { /* not from here */ } } }, !r || !adm, onlyAdm);
+    sep();
+    item("Cut in two\u2026", "", () => $("ld-cut").click(), $("ld-cut").disabled || $("ld-cut").hidden, adm ? "" : onlyAdm);
+    item("Undo", "Ctrl-Z", () => $("ld-undo").click(), $("ld-undo").disabled);
+    item("Delete", "Delete", () => $("ld-delete").click(), $("ld-delete").disabled, $("ld-delete").disabled && adm && $("rec-showrev").checked ? "Not while \"reverse all text\" is ticked" : onlyAdm);
+    sep();
+    rows.push({ text: "Show autocorrections", ...tick("rec-cor") });
+    rows.push({ text: "Show reversal candidates", ...tick("rec-cand") });
+    rows.push({ text: "Mark ZCZC / NNNN", ...tick("rec-zap") });
+    rows.push({ text: "Reverse all text", ...tick("rec-showrev") });
+    rows.push({ text: "Advance on removal", ...tick("rv-adv") });
+    if (dlg.open) { sep(); item("Close", "Esc", () => dlg.close()); }
+    (dlg.open ? dlg : document.body).append(ctx); // (a modal pop-up is drawn above everything outside it)
+    ctxRender(rows, () => { if (rvActive()) $("rec-text").focus({ preventScroll: true }); });
+    ctxShow(x, y);
+  }
+  rvBody.addEventListener("contextmenu", (e) => {
+    if (e.shiftKey || /INPUT|SELECT|TEXTAREA|OPTION/.test(e.target.tagName) || ctx.contains(e.target)) return; // (fields: the browser's menu, to paste and so on)
+    e.preventDefault();
+    let x = e.clientX, y = e.clientY;
+    if (!x && !y) { const b = $("rec-text").getBoundingClientRect(); x = b.left + 40; y = b.top + 20; } // the Menu key
+    rvMenu(x, y);
+  });
+  $("rv-more").onclick = () => { const b = $("rv-more").getBoundingClientRect(); rvMenu(b.left, b.bottom + 2); };
+  // the view panel: how the message is shown (its check boxes keep their own handlers)
+  const vp = $("rv-viewp");
+  const vpShow = (on) => { vp.hidden = !on; $("rv-view").setAttribute("aria-expanded", String(on)); $("rv-view").classList.toggle("on", on); };
+  $("rv-view").onclick = () => vpShow(vp.hidden);
+  document.addEventListener("pointerdown", (e) => { if (!vp.hidden && !vp.contains(e.target) && !$("rv-view").contains(e.target)) vpShow(false); }, true);
+  vp.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); vpShow(false); $("rv-view").focus(); } });
 
   // ---- Ctrl-A: every record of the (filtered) list ----
   let selAllBusy = false;
@@ -1705,7 +1781,6 @@
     indicate();
   };
   $("ld-copy").onclick = (e) => copyPlain($("ld-copy"), e.shiftKey);
-  $("ld-copyall").onclick = () => copyAll($("ld-copyall"));
   $("ld-report").onclick = () => { if (L.selId) addToReport([L.selId]); };
 
   // ---- the report list ----

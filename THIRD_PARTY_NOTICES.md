@@ -13,7 +13,7 @@ theirs; see `docs/soft-lock-design.md` for what we changed or still have to cali
 ## Tabler Icons
 
 Some of the icons in the web interface (filter, filter-edit, sort-ascending-numbers, sort-descending-numbers, arrow-bar-to-right,
-arrow-back-up, eye, report-medical, trash, database, minus-vertical, filter-x, thumb-up, cancel, playlist-x, file-x, edit, device-floppy, clipboard-copy, restore, wave-sine) are from Tabler Icons 3.49.0, https://tabler.io/icons,
+arrow-back-up, eye, report-medical, trash, database, minus-vertical, filter-x, thumb-up, cancel, playlist-x, file-x, edit, device-floppy, clipboard-copy, restore, wave-sine, chevron-left, chevron-right, scissors, copy, dots, adjustments-horizontal, x) are from Tabler Icons 3.49.0, https://tabler.io/icons,
 used under the MIT licence:
 
     MIT License
