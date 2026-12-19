@@ -8,9 +8,20 @@ A running list. Move finished items to the bottom or delete them.
   synthesises SITOR-B / FSK audio (known text, adjustable SNR, carrier offset, drift, impulse noise) so they always run.
 - **Coverage** (December 2026): `source` 22 %, `app` about 50 %, `catalog` 65 %, `server` 72 %, `capture` none (it needs a
   sound card); the rest is above 75 %. `app` tests can now replace the input with `openSource` (see `lifecycle_test.go`).
-- **Input watchdog: reopen.** The watchdog now only warns (`input.watchdog_s`). Optionally reopen the input by itself when
-  it stalls (needs a way to unblock a read that never returns).
 - **Retest** the packet-loss burst reporting on the other radios.
+- **Inverted polarity in the log:** when a message (or part of one) was decoded with the tones the other way round (the
+  decoder locked at polarity -1, as with a receiver in LSB or a mirrored I/Q input), say so in its record: e.g. a mark in
+  the Log row and the Review fields, and a line in the record's details (which polarity, for which lines if it changed
+  within the message). The decoder knows the polarity of each lock; it has to be carried with the lines into the record.
+  Also usable in a filter and by the assistants (log_get).
+- **Review tab and pane: less crowded.** Too many controls and fields at once; regroup them, keep the fields that are
+  used most in view and move the rest out of the way (nothing may move or change size when an operation is done).
+- **Review: right-click menu** with every operation that can be done there (station, B1/NAVAREA, comment, reverse,
+  accept reversals, undo, delete, copy, report, previous/next...), as the Log tab already has (SERVER_DESIGN section 47).
+- **Review: the message's look.** Some users object to the teletype appearance (bright text on black). Offer a quieter
+  theme (e.g. dark text on the page's own background, or follow light/dark mode), carefully: the text pane also shows
+  keyword highlights, autocorrected words, reversal candidates and accepted reversals, and each must stay distinct
+  and readable in every theme (check contrast in light and dark mode).
 
 ## Next (after the v0.12 code review, SERVER_DESIGN section 59)
 - **An end-to-end check through the Runner:** the record queue was checked by decoding the corpus clips through a Runner
@@ -53,7 +64,6 @@ Done: rows of 10 minutes over twelve hours each way, the Pri column, channel and
   Automatic I/Q detection was postponed: with 490 and 518 kHz decoded together the two carriers may lie on opposite sides of the centre.
 - **Hermes controls:** attenuator, preamp, dither, random; ADC-overload indicator in the header; read the Hermes gateware
   (see `docs/HPSDR_DESIGN.md`, section 5, open questions).
-- Protocol 2 radios (Orion, Saturn).
 - **Try the shared radio on real hardware** (several channels on one PDSDR or Red Pitaya address; the UberSDR is a different case). The
   number of receivers a given image offers is not read from the radio; if it offers fewer than 8, the extra channel gets no data.
 

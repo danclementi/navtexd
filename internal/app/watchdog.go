@@ -9,13 +9,21 @@ import (
 
 // inputWatch notices a live input that has gone quiet in the wrong way: no samples arriving at all (a frozen USB or
 // virtual audio path, a radio that stopped sending), or samples that never change (a muted or disconnected device).
-// Either looks like an empty band otherwise. It only reports; restarting the channel is left to the operator.
+// Either looks like an empty band otherwise. It reports both; when no samples arrive at all and reopen is set
+// (input.watchdog_reopen), it also has the input closed and opened again (the runner does that, see Runner.run).
 type inputWatch struct {
 	after   time.Duration
 	log     func(level, text string)
 	lastNew atomic.Int64 // unix nanoseconds of the last block with changing samples
 	lastAny atomic.Int64 // unix nanoseconds of the last block of any kind
+	gotNew  atomic.Bool  // a block with changing samples has arrived
 	warned  bool
+
+	reopen   func()    // if set: called once when no samples at all have arrived for after
+	flowing  func()    // if set: called once when changing samples arrive
+	reopened time.Time // when reopen was called
+	flowed   bool
+	stuck    bool // the read did not return after reopen (reported once)
 }
 
 func newInputWatch(after time.Duration, log func(level, text string)) *inputWatch {
@@ -42,6 +50,7 @@ func (w *inputWatch) block(b []complex64) {
 	w.lastAny.Store(now)
 	if len(b) > 1 && !constant(b) {
 		w.lastNew.Store(now)
+		w.gotNew.Store(true)
 	}
 }
 
@@ -59,6 +68,17 @@ func (w *inputWatch) run(ctx context.Context) {
 }
 
 func (w *inputWatch) check(now time.Time) {
+	if !w.reopened.IsZero() { // the input is being reopened: the read should have returned at once
+		if !w.stuck && now.Sub(w.reopened) > 10*time.Second {
+			w.stuck = true
+			w.log("error", "input: the stalled input does not answer and cannot be reopened; restart the program")
+		}
+		return
+	}
+	if !w.flowed && w.gotNew.Load() && w.flowing != nil {
+		w.flowed = true
+		w.flowing()
+	}
 	quiet := now.Sub(time.Unix(0, w.lastNew.Load()))
 	if quiet < w.after {
 		if w.warned {
@@ -72,6 +92,12 @@ func (w *inputWatch) check(now time.Time) {
 	}
 	w.warned = true
 	if now.Sub(time.Unix(0, w.lastAny.Load())) >= w.after {
+		if w.reopen != nil {
+			w.log("warn", fmt.Sprintf("input: no new samples for %.0f s (the input has stopped delivering): closing it to open it again", quiet.Seconds()))
+			w.reopened = now
+			w.reopen()
+			return
+		}
 		w.log("warn", fmt.Sprintf("input: no new samples for %.0f s (the input has stopped delivering; check the device or the radio, and restart the channel if needed)", quiet.Seconds()))
 	} else {
 		w.log("warn", fmt.Sprintf("input: the samples have not changed for %.0f s (muted or disconnected input?)", quiet.Seconds()))

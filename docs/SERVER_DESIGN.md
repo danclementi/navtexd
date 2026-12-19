@@ -810,3 +810,22 @@ Design and later stages: `docs/MCP_DESIGN.md`. Help page: `web/docs/assistants.h
 - **Tests**: `mcp_test.go` connects the SDK client over HTTP: disabled 404, no or wrong token 401, tokens only from the
   local network, tunnel switch, the 11 tools, presets by number and name with overrides, B2/serial filters, grouping,
   time resolution, report, rate limit, revocation; the token file (scopes ordered, expiry, unreadable file).
+
+## 68. Input watchdog: reopening a stalled input (`input.watchdog_reopen`)
+
+- When a live input delivers **no samples at all** for `input.watchdog_s`, and `input.watchdog_reopen` is on (default),
+  the watchdog closes the input and the channel opens it again, without stopping the channel (a radio that stopped
+  sending after a reboot or a network fault, a frozen USB or virtual audio path). Constant samples (a muted device) are
+  still only reported: the device is delivering, reopening it would not help.
+- **How a stuck read is unblocked:** `Runner.run` opens the source with a context of its own (`sctx`); every live source
+  returns from a waiting read when that context ends. The watchdog cancels it, the read loop ends without an error
+  (the state says "the input stalled: opening it again"), and the chain's loop in `startChain` starts `run` again after
+  `reopenDelay`: 2 s the first time, then 15 s, 30 s, 1 min, 2 min and every 5 min while nothing comes (a failed open
+  counts too, so a radio that is off at night is not called every few seconds). The count returns to 0 as soon as
+  changing samples arrive ("samples are arriving again after reopening it").
+- An input whose read does not return even then (standard input on a silent pipe) is reported once after 10 s as an
+  error ("cannot be reopened; restart the program").
+- **Shared inputs:** only the channel that owns the input reopens it. The owner's `restarts` count (formerly `panics`,
+  now counting every start by itself) tells the channels that share it that it is starting again; they wait, without a
+  time limit, until the owner offers its input again (`waitOwnerInput`) and then start again too.
+- Tests: `reopen_test.go` (stall, a failed reopening, recovery, the log lines; option off; a shared input), with -race.

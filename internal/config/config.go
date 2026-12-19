@@ -267,16 +267,17 @@ type Server struct {
 // carrier ...), so that, for example, a sound card and a raw stream can run at different sample rates and each
 // remembers its own carrier position. Only the group of the selected source is used.
 type Input struct {
-	SharedFrom int             `json:"shared_from" doc:"own input = typical - this channel has its own source or is the primary user of its source; same input as Channel x = use this to share another channel's I/Q source if it contains a second channel"`
-	Source     string          `json:"source" doc:"file = WAV recording; device = sound card or virtual audio cable; stdin = raw PCM piped in; hpsdr = OpenHPSDR radio (Protocol 1 or 2); sdrconnect = SDRplay RSP through the SDRconnect program; spyserver = Airspy HF+ through the SpyServer program" choices:"file,device,stdin,hpsdr,sdrconnect,spyserver"`
-	BlockSize  int             `json:"block_size" unit:"samples" doc:"Samples read from the source at a time"`
-	WatchdogS  float64         `json:"watchdog_s" unit:"s" doc:"Warn when a live input (sound card, radio, stdin) delivers no new samples, or the same value over and over, for this long; 0 = off"`
-	Device     DeviceInput     `json:"device"`
-	HPSDR      HPSDRInput      `json:"hpsdr"`
-	SDRconnect SDRconnectInput `json:"sdrconnect"`
-	SpyServer  SpyServerInput  `json:"spyserver"`
-	Stdin      StdinInput      `json:"stdin"`
-	File       FileInput       `json:"file"`
+	SharedFrom     int             `json:"shared_from" doc:"own input = typical - this channel has its own source or is the primary user of its source; same input as Channel x = use this to share another channel's I/Q source if it contains a second channel"`
+	Source         string          `json:"source" doc:"file = WAV recording; device = sound card or virtual audio cable; stdin = raw PCM piped in; hpsdr = OpenHPSDR radio (Protocol 1 or 2); sdrconnect = SDRplay RSP through the SDRconnect program; spyserver = Airspy HF+ through the SpyServer program" choices:"file,device,stdin,hpsdr,sdrconnect,spyserver"`
+	BlockSize      int             `json:"block_size" unit:"samples" doc:"Samples read from the source at a time"`
+	WatchdogS      float64         `json:"watchdog_s" unit:"s" doc:"Warn when a live input (sound card, radio, stdin) delivers no new samples, or the same value over and over, for this long; 0 = off"`
+	WatchdogReopen bool            `json:"watchdog_reopen" doc:"When a live input delivers no samples at all for watchdog_s (a radio that stopped sending, a frozen sound card), close it and open it again by itself; if that brings nothing, it tries again after 15 s, 30 s, 1, 2 and then every 5 minutes. Off = only warn"`
+	Device         DeviceInput     `json:"device"`
+	HPSDR          HPSDRInput      `json:"hpsdr"`
+	SDRconnect     SDRconnectInput `json:"sdrconnect"`
+	SpyServer      SpyServerInput  `json:"spyserver"`
+	Stdin          StdinInput      `json:"stdin"`
+	File           FileInput       `json:"file"`
 }
 
 // DeviceInput: a sound card or virtual audio cable (the audio output of an SDR program, or a receiver's audio).
@@ -483,7 +484,7 @@ type Update struct {
 
 // Default returns the default configuration.
 func defaultInput() Input {
-	return Input{Source: "device", BlockSize: 16384, WatchdogS: 10,
+	return Input{Source: "device", BlockSize: 16384, WatchdogS: 10, WatchdogReopen: true,
 		Device:     DeviceInput{SampleRateHz: 48000, Channels: 1, LoBelowHz: DefaultCarrierHz, Autotune: true, ManualCarrierHz: DefaultCarrierHz},
 		HPSDR:      HPSDRInput{Protocol: 1, SampleRateHz: 48000, LoBelowHz: HPSDRCarrierHz, Autotune: true, ManualCarrierHz: HPSDRCarrierHz},
 		SDRconnect: SDRconnectInput{SampleRateHz: SDRconnectRateHz, LNAState: -1, LoBelowHz: DefaultCarrierHz, Autotune: true, ManualCarrierHz: DefaultCarrierHz},
@@ -1042,7 +1043,7 @@ func restartNeededSingle(a, b Config) bool {
 		c.SetTuning(t)
 		in := &c.Input
 		keep := *in
-		*in = Input{Source: keep.Source, SharedFrom: keep.SharedFrom, BlockSize: keep.BlockSize, WatchdogS: keep.WatchdogS}
+		*in = Input{Source: keep.Source, SharedFrom: keep.SharedFrom, BlockSize: keep.BlockSize, WatchdogS: keep.WatchdogS, WatchdogReopen: keep.WatchdogReopen}
 		switch keep.Source {
 		case "hpsdr":
 			in.HPSDR = keep.HPSDR

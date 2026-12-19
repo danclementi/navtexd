@@ -67,17 +67,19 @@ type State struct {
 
 // chain is the running part of one decoding channel: its source, engine and the things the server asks of them.
 type chain struct {
-	idx    int
-	scope  atomic.Pointer[engine.Scope]
-	ring   atomic.Pointer[clip.Ring]
-	carr   atomic.Uint64              // last carrier position (audio Hz, float64 bits), for the clip description
-	rate   atomic.Uint64              // sample rate of the running source (float64 bits; 0 = not running)
-	shift  atomic.Uint64              // center of the running engine's receiver window (float64 bits)
-	isIQ   atomic.Bool                // the running source delivers I/Q (not real audio)
-	tap    atomic.Pointer[source.Tap] // set while other channels take this channel's input
-	up     atomic.Bool                // the engine is running and takes commands (see Do)
-	stored atomic.Int64               // records of this run stored (for the log line when it stops)
-	panics atomic.Int64               // how many times the channel stopped on an internal error (see ownerRestarted)
+	idx      int
+	scope    atomic.Pointer[engine.Scope]
+	ring     atomic.Pointer[clip.Ring]
+	carr     atomic.Uint64              // last carrier position (audio Hz, float64 bits), for the clip description
+	rate     atomic.Uint64              // sample rate of the running source (float64 bits; 0 = not running)
+	shift    atomic.Uint64              // center of the running engine's receiver window (float64 bits)
+	isIQ     atomic.Bool                // the running source delivers I/Q (not real audio)
+	tap      atomic.Pointer[source.Tap] // set while other channels take this channel's input
+	up       atomic.Bool                // the engine is running and takes commands (see Do)
+	stored   atomic.Int64               // records of this run stored (for the log line when it stops)
+	restarts atomic.Int64               // how many times the channel started again by itself: an internal error, or its input reopened (see ownerRestarted)
+	reopen   atomic.Bool                // the run ended because the watchdog reopens the input (or a reopened input could not be opened yet)
+	reopens  atomic.Int32               // reopenings in a row that brought no samples (0 once samples flow again)
 
 	// guarded by Runner.mu
 	state State
@@ -232,20 +234,29 @@ func (r *Runner) startChain(i int) {
 			cfg := r.ChanConfig(i)
 			owner, seen := cfg.Input.SharedFrom-1, int64(0) // a channel that takes the input of another one (owner >= 0)
 			if owner >= 0 {
-				seen = r.chains[owner].panics.Load()
+				seen = r.chains[owner].restarts.Load()
 			}
 			if !r.runGuarded(ctx, c, cfg, cmds) {
+				if c.reopen.Swap(false) && ctx.Err() == nil { // the watchdog reopens the stalled input (input.watchdog_reopen)
+					wait := reopenDelay(int(c.reopens.Load()))
+					r.setState(i, State{Info: fmt.Sprintf("the input stalled: opening it again in %.0f s", wait.Seconds()), Since: time.Now().UTC()})
+					select {
+					case <-ctx.Done():
+						return
+					case <-time.After(wait):
+					}
+					r.logc(i, "info", "opening the input again")
+					continue
+				}
 				if owner < 0 || !r.ownerRestarted(ctx, owner, seen) {
 					return
 				}
-				// the channel that owns the input stopped on an internal error and starts again: so do we, or we would stay
-				// stopped for good
-				select {
-				case <-ctx.Done():
+				// the channel that owns the input stopped (an internal error, or its stalled input is being reopened) and starts
+				// again by itself: so do we, once it has its input again, or we would stay stopped for good
+				if !r.waitOwnerInput(ctx, owner) {
 					return
-				case <-time.After(3 * time.Second):
 				}
-				r.logc(i, "warn", fmt.Sprintf("restarting the channel: channel %d, whose input it uses, restarted after an internal error", owner+1))
+				r.logc(i, "warn", fmt.Sprintf("restarting the channel: channel %d, whose input it uses, started again", owner+1))
 				continue
 			}
 			// the decoder hit an internal error: it was logged; start the channel again after a pause
@@ -265,7 +276,7 @@ func (r *Runner) runGuarded(ctx context.Context, c *chain, cfg config.Config, cm
 	defer func() {
 		if v := recover(); v != nil {
 			panicked = true
-			c.panics.Add(1)
+			c.restarts.Add(1)
 			stack := string(debug.Stack())
 			if lines := strings.Split(stack, "\n"); len(lines) > 14 {
 				stack = strings.Join(lines[5:14], " | ")
@@ -279,13 +290,40 @@ func (r *Runner) runGuarded(ctx context.Context, c *chain, cfg config.Config, cm
 	return false
 }
 
+// reopenDelay is the pause before the n-th reopening in a row of a stalled input (n >= 1): short the first time, then
+// longer, so that a radio that is switched off is not called every few seconds all night.
+func reopenDelay(n int) time.Duration {
+	steps := []time.Duration{2 * time.Second, 15 * time.Second, 30 * time.Second, time.Minute, 2 * time.Minute, 5 * time.Minute}
+	return steps[min(max(n, 1), len(steps))-1] * time.Duration(reopenScale.Load()) / 1000
+}
+
+// reopenScale shortens the pauses in tests (per mille).
+var reopenScale = func() *atomic.Int64 { var a atomic.Int64; a.Store(1000); return &a }()
+
+// waitOwnerInput waits until the channel owner offers its input to share again (it may be retrying for minutes).
+func (r *Runner) waitOwnerInput(ctx context.Context, owner int) bool {
+	select {
+	case <-ctx.Done():
+		return false
+	case <-time.After(3 * time.Second):
+	}
+	for r.chains[owner].tap.Load() == nil {
+		select {
+		case <-ctx.Done():
+			return false
+		case <-time.After(200 * time.Millisecond):
+		}
+	}
+	return true
+}
+
 // ownerRestarted tells whether the channel that owns a shared input stopped on an internal error (it then starts again by itself)
 // just before; seen is the owner's count of such errors when the run of the channel that shares the input began. The owner's
 // input ends while it is still unwinding from the error, so the count may rise a moment after we noticed the end: wait a little.
 func (r *Runner) ownerRestarted(ctx context.Context, owner int, seen int64) bool {
 	deadline := time.Now().Add(500 * time.Millisecond)
 	for {
-		if r.chains[owner].panics.Load() != seen {
+		if r.chains[owner].restarts.Load() != seen {
 			return true
 		}
 		if ctx.Err() != nil || time.Now().After(deadline) {
@@ -597,15 +635,23 @@ func (r *Runner) run(ctx context.Context, c *chain, cfg config.Config, cmds chan
 		log("error", err.Error())
 		r.setState(c.idx, State{Error: err.Error(), Since: time.Now().UTC()})
 	}
+	// The input is opened with a context of its own: cancelling it unblocks a waiting read, which is how the watchdog
+	// reopens a stalled input without stopping the channel.
+	sctx, scancel := context.WithCancel(ctx)
+	defer scancel()
 	var src *source.Opened
 	var err error
 	if from := cfg.Input.SharedFrom; from > 0 {
-		src, err = r.openShared(ctx, from-1, cfg.Channel.FrequencyHz)
+		src, err = r.openShared(sctx, from-1, cfg.Channel.FrequencyHz)
 	} else {
-		src, err = openSource(ctx, cfg, source.WithRadios(r.Radios))
+		src, err = openSource(sctx, cfg, source.WithRadios(r.Radios))
 	}
 	if err != nil {
 		fail(err)
+		if c.reopens.Load() > 0 && ctx.Err() == nil { // reopening a stalled input: keep trying (the radio may be off for a while)
+			c.reopens.Add(1)
+			c.reopen.Store(true)
+		}
 		return
 	}
 	defer src.Close()
@@ -764,6 +810,19 @@ func (r *Runner) run(ctx context.Context, c *chain, cfg config.Config, cmds chan
 	var wd *inputWatch
 	if src.Live && cfg.Input.WatchdogS > 0 {
 		wd = newInputWatch(time.Duration(cfg.Input.WatchdogS*float64(time.Second)), log)
+		wd.flowing = func() {
+			if c.reopens.Swap(0) > 0 {
+				log("info", "input: samples are arriving again after reopening it")
+			}
+		}
+		if cfg.Input.WatchdogReopen && cfg.Input.SharedFrom == 0 { // (a channel that shares an input follows its owner)
+			wd.reopen = func() {
+				c.reopens.Add(1)
+				c.reopen.Store(true)
+				c.restarts.Add(1) // (the channels that share this input start again after it)
+				scancel()
+			}
+		}
 		go wd.run(ctx)
 	}
 loop:
@@ -816,6 +875,8 @@ loop:
 	log("info", fmt.Sprintf("stop: %.1f s, %d records stored, %d locked symbols, carrier %+.1f Hz, bit order %v", sum.Seconds, c.stored.Load(), sum.SymbolsLocked, sum.FinalF0, sum.Order))
 	st := State{Info: src.Info, Since: time.Now().UTC()}
 	switch {
+	case c.reopen.Load() && ctx.Err() == nil:
+		st.Info = "the input stalled: opening it again"
 	case endErr != nil:
 		log("error", "read: "+endErr.Error())
 		st.Error = "read: " + endErr.Error()
