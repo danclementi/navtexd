@@ -1160,7 +1160,10 @@
   $("rv-more").onclick = () => { const b = $("rv-more").getBoundingClientRect(); rvMenu(b.left, b.bottom + 2); };
   // the view panel: how the message is shown (its check boxes keep their own handlers)
   const vp = $("rv-viewp");
-  const vpShow = (on) => { vp.hidden = !on; $("rv-view").setAttribute("aria-expanded", String(on)); $("rv-view").classList.toggle("on", on); };
+  const vpShow = (on) => { if (on) NX.floatPanel(vp, $("rv-view")); else vp.hidden = true; $("rv-view").setAttribute("aria-expanded", String(on)); $("rv-view").classList.toggle("on", on); };
+  window.addEventListener("resize", () => { if (!vp.hidden) vpShow(false); });
+  document.addEventListener("scroll", (e) => { if (!vp.hidden && !vp.contains(e.target) && !NX.floatOpened(vp)) vpShow(false); }, true);
+  dlg.addEventListener("close", () => vpShow(false));
   $("rv-view").onclick = () => vpShow(vp.hidden);
   document.addEventListener("pointerdown", (e) => { if (!vp.hidden && !vp.contains(e.target) && !$("rv-view").contains(e.target)) vpShow(false); }, true);
   vp.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); vpShow(false); $("rv-view").focus(); } });

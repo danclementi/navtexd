@@ -295,7 +295,7 @@ input.entry, #c-comment { background: var(--entry); color: var(--ink); border: 2
 /* the message colours: a swatch button in the header and its panel */
 .msgschemewrap { position: relative; flex: none; display: inline-flex; }
 .msgscheme { width: 34px; height: 28px; padding: 0; border: 1px solid var(--line); border-radius: 4px; font: 600 13px var(--mono); color: var(--sw-ink, var(--msg-ink)); background: var(--sw-bg, var(--msg-bg)); cursor: pointer; }
-.msgschemep { position: absolute; z-index: 60; top: calc(100% + 4px); right: 0; width: 430px; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 20px rgba(0, 0, 0, .3); }
+.msgschemep { position: fixed; z-index: 70; width: 430px; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 20px rgba(0, 0, 0, .3); }
 .msgschemep[hidden] { display: none; }
 .msgph { font-weight: 600; }
 .msgpresets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
@@ -789,7 +789,7 @@ header[hidden] { display: none; }
 #rv-body .rvhead .rvtitle { margin-left: 8px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 #rv-body .rvhead .tb .ic { width: 20px; height: 20px; }
 .rvviewwrap { position: relative; flex: none; display: inline-flex; }
-.rvviewp { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; min-width: 15em; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 20px rgba(0, 0, 0, .25); }
+.rvviewp { position: fixed; z-index: 70; display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; min-width: 15em; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; box-shadow: 0 6px 20px rgba(0, 0, 0, .25); }
 .rvviewp[hidden] { display: none; }
 .rvviewp hr { width: 100%; margin: 2px 0; border: 0; border-top: 1px solid var(--line); }
 .rvviewp label { white-space: nowrap; }

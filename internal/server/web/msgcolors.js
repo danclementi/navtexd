@@ -142,7 +142,10 @@
   const picked = () => { cur = { id: "custom", ink: ink.value, bg: bg.value }; save(); apply(); };
   ink.oninput = bg.oninput = picked;
   $("msg-reset").onclick = () => { cur = { id: DEF.id, ink: DEF.ink, bg: DEF.bg }; save(); apply(); };
-  const show = (on) => { pan.hidden = !on; btn.setAttribute("aria-expanded", String(on)); };
+  const show = (on) => { if (on) NX.floatPanel(pan, btn, "right"); else pan.hidden = true; btn.setAttribute("aria-expanded", String(on)); };
+  window.addEventListener("resize", () => { if (!pan.hidden) show(false); });
+  document.addEventListener("scroll", (e) => { if (!pan.hidden && !pan.contains(e.target) && !NX.floatOpened(pan)) show(false); }, true);
+  document.body.append(pan); // (drawn on the page itself, so that a tile cannot clip it) // (it would stay where the button was)
   btn.onclick = () => show(pan.hidden);
   document.addEventListener("pointerdown", (e) => { if (!pan.hidden && !pan.contains(e.target) && !btn.contains(e.target)) show(false); }, true);
   pan.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); show(false); btn.focus(); } });

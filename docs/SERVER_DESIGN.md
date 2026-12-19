@@ -886,3 +886,8 @@ Design and later stages: `docs/MCP_DESIGN.md`. Help page: `web/docs/assistants.h
 - Teletype keeps its old mark colours exactly (yellow keywords, green ZCZC ring, amber inverted stamps, candidates as the
   text's HSL hue turned 150°); its keyword tint is 3.3:1, as before. The derived presets give, against what each mark sits
   on: text 10.9 to 18.9:1, candidates about 5:1, keywords 6.2 to 10.5:1, ZCZC 7.1 to 12.1:1, inverted stamps about 5.4:1.
+- Drop-down panels (`NX.floatPanel` in app.js): the colours panel and the Review's *view* panel are drawn with fixed
+  position on the page itself (in the open pop-up when there is one), below the button or above it where there is no
+  room, kept inside the window, so that a tile, pane or tab that clips its content (`overflow: hidden`) cannot hide them;
+  before this the colours panel did not appear when its button was at the bottom of a short tile. A window resize, or a
+  scroll outside the panel, closes it (except the scroll that moving the panel itself causes, `NX.floatOpened`).

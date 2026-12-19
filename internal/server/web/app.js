@@ -16,6 +16,30 @@
   NX.pad = pad; NX.hms = hms;
   NX.hex = (id) => "0x" + Number(id).toString(16).toUpperCase().padStart(8, "0"); // record numbers are shown in hexadecimal
   NX.stamp = (ms) => { const d = new Date(ms); return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${hms(ms)}`; };
+  // A panel that drops down from a button (the message colours, the Review's view settings). It is drawn with fixed
+  // position on the page itself (or in the open pop-up), so that a tile, pane or tab that clips its content cannot hide
+  // it: below the button where there is room, else above it, kept inside the window. align "right": its right edge at
+  // the button's.
+  NX.floatPanel = (panel, anchor, align) => {
+    const host = anchor.closest("dialog[open]") || document.body;
+    if (panel.parentElement !== host) host.append(panel); // (a container may scroll as it loses the panel: see floatOpened)
+    panel.dataset.opened = String(Date.now());
+    panel.style.position = "fixed";
+    panel.style.maxHeight = "";
+    panel.hidden = false;
+    const r = anchor.getBoundingClientRect(), W = window.innerWidth, H = window.innerHeight, m = 4;
+    let w = panel.offsetWidth, h = panel.offsetHeight;
+    if (h > H - 2 * m) { panel.style.maxHeight = (H - 2 * m) + "px"; panel.style.overflow = "auto"; h = H - 2 * m; }
+    let top = r.bottom + m;
+    if (top + h > H - m) top = r.top - m - h >= m ? r.top - m - h : Math.max(m, H - m - h);
+    let left = align === "right" ? r.right - w : r.left;
+    left = Math.min(Math.max(m, left), Math.max(m, W - m - w));
+    panel.style.top = top + "px";
+    panel.style.left = left + "px";
+    panel.style.right = "auto";
+  };
+  // true for a short while after floatPanel showed the panel: a scroll then comes from moving the panel, not from the user
+  NX.floatOpened = (panel) => Date.now() - Number(panel.dataset.opened || 0) < 400;
   NX.el = (tag, props, ...kids) => {
     const e = document.createElement(tag);
     for (const [k, v] of Object.entries(props || {})) { if (k === "class") e.className = v; else if (k === "text") e.textContent = v; else if (k.startsWith("on")) e[k] = v; else if (v === true) e.setAttribute(k, ""); else if (v !== false && v != null) e.setAttribute(k, v); }
