@@ -911,3 +911,6 @@ Design and later stages: `docs/MCP_DESIGN.md`. Help page: `web/docs/assistants.h
   the old watchdog went on after the input had been reopened and, 10 s later, reported the reopened input as one that
   "does not answer and cannot be reopened" although it was working (seen with Remote Desktop taking the audio device
   away and giving it back). `reopen_test.go` now checks that this line does not appear.
+- Log lines of a reopening: instead of the full "stop: …" and "start: …" lines (which made a short device hiccup look
+  like the channel being stopped and started), a reopening logs "auto stop/restart initiated" and then
+  "input reopened: <input>"; the "opening the input again" line is gone. Real starts and stops log as before.

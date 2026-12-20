@@ -80,6 +80,7 @@ type chain struct {
 	restarts atomic.Int64               // how many times the channel started again by itself: an internal error, or its input reopened (see ownerRestarted)
 	reopen   atomic.Bool                // the run ended because the watchdog reopens the input (or a reopened input could not be opened yet)
 	reopens  atomic.Int32               // reopenings in a row that brought no samples (0 once samples flow again)
+	reopened atomic.Bool                // the next run opens the input again after the watchdog closed it (logged as such)
 
 	// guarded by Runner.mu
 	state State
@@ -245,7 +246,7 @@ func (r *Runner) startChain(i int) {
 						return
 					case <-time.After(wait):
 					}
-					r.logc(i, "info", "opening the input again")
+					c.reopened.Store(true)
 					continue
 				}
 				if owner < 0 || !r.ownerRestarted(ctx, owner, seen) {
@@ -662,7 +663,11 @@ func (r *Runner) run(ctx context.Context, c *chain, cfg config.Config, cmds chan
 		tap.WaitSubscribers(ctx, len(others), 5*time.Second)
 		log("info", fmt.Sprintf("input shared with %d other channel(s)", len(others)))
 	}
-	log("info", "start: "+src.Info)
+	if c.reopened.Swap(false) {
+		log("info", "input reopened: "+src.Info)
+	} else {
+		log("info", "start: "+src.Info)
+	}
 	if src.Notices != nil {
 		go func() {
 			for {
@@ -874,7 +879,11 @@ loop:
 	eng.Flush()
 	r.in.flush() // the records of this channel are in the database before it says it has stopped
 	sum := eng.Summary()
-	log("info", fmt.Sprintf("stop: %.1f s, %d records stored, %d locked symbols, carrier %+.1f Hz, bit order %v", sum.Seconds, c.stored.Load(), sum.SymbolsLocked, sum.FinalF0, sum.Order))
+	if c.reopen.Load() && ctx.Err() == nil { // (the watchdog closed the input: the channel goes on with it reopened)
+		log("info", "auto stop/restart initiated")
+	} else {
+		log("info", fmt.Sprintf("stop: %.1f s, %d records stored, %d locked symbols, carrier %+.1f Hz, bit order %v", sum.Seconds, c.stored.Load(), sum.SymbolsLocked, sum.FinalF0, sum.Order))
+	}
 	st := State{Info: src.Info, Since: time.Now().UTC()}
 	switch {
 	case c.reopen.Load() && ctx.Err() == nil:

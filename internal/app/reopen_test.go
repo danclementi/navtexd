@@ -84,7 +84,7 @@ func TestWatchdogReopensAStalledInput(t *testing.T) {
 	if opens.Load() != 4 {
 		t.Fatalf("opened %d times, want 4\n%s", opens.Load(), all)
 	}
-	for _, want := range []string{"closing it to open it again", "opening the input again", "samples are arriving again after reopening"} {
+	for _, want := range []string{"closing it to open it again", "auto stop/restart initiated", "input reopened: test radio", "samples are arriving again after reopening"} {
 		if !strings.Contains(all, want) {
 			t.Errorf("log lacks %q:\n%s", want, all)
 		}
