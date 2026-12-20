@@ -54,6 +54,9 @@ func (w *inputWatch) block(b []complex64) {
 	}
 }
 
+// stuckAfter is how long a read may take to return after the watchdog closed a stalled input (shorter in tests).
+var stuckAfter = 10 * time.Second
+
 func (w *inputWatch) run(ctx context.Context) {
 	tk := time.NewTicker(time.Second)
 	defer tk.Stop()
@@ -69,7 +72,7 @@ func (w *inputWatch) run(ctx context.Context) {
 
 func (w *inputWatch) check(now time.Time) {
 	if !w.reopened.IsZero() { // the input is being reopened: the read should have returned at once
-		if !w.stuck && now.Sub(w.reopened) > 10*time.Second {
+		if !w.stuck && now.Sub(w.reopened) > stuckAfter {
 			w.stuck = true
 			w.log("error", "input: the stalled input does not answer and cannot be reopened; restart the program")
 		}

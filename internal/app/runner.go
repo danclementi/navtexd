@@ -823,7 +823,9 @@ func (r *Runner) run(ctx context.Context, c *chain, cfg config.Config, cmds chan
 				scancel()
 			}
 		}
-		go wd.run(ctx)
+		wctx, wcancel := context.WithCancel(ctx) // (the watchdog ends with this run: a reopened input gets a watchdog of its own)
+		defer wcancel()
+		go wd.run(wctx)
 	}
 loop:
 	for ctx.Err() == nil {

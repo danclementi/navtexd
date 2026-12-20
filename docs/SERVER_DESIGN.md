@@ -907,3 +907,7 @@ Design and later stages: `docs/MCP_DESIGN.md`. Help page: `web/docs/assistants.h
   same lengths, unreadable rates and vocabulary words as the plain run, and a mirrored clip marks every line; the plain
   clip marks none. On that corpus, `decoder.polarity` normal against auto gives the same words and messages and about
   100 more unreadable characters per start (auto stays the default).
+- Fix (section 68): the watchdog of a run now ends with that run (its own context, cancelled when `run` returns). Before,
+  the old watchdog went on after the input had been reopened and, 10 s later, reported the reopened input as one that
+  "does not answer and cannot be reopened" although it was working (seen with Remote Desktop taking the audio device
+  away and giving it back). `reopen_test.go` now checks that this line does not appear.

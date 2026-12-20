@@ -62,7 +62,8 @@ func TestWatchdogReopensAStalledInput(t *testing.T) {
 		return &source.Opened{Source: &stalling{ctx: ctx, left: left}, Info: "test radio", Close: func() error { return nil }, Live: true}, nil
 	}
 	reopenScale.Store(20) // 2 s -> 40 ms, 15 s -> 300 ms
-	defer func() { openSource = orig; reopenScale.Store(1000) }()
+	stuckAfter = 1500 * time.Millisecond
+	defer func() { openSource = orig; reopenScale.Store(1000); stuckAfter = 10 * time.Second }()
 
 	var mu sync.Mutex
 	var logs []string
@@ -90,6 +91,9 @@ func TestWatchdogReopensAStalledInput(t *testing.T) {
 	}
 	if st := r.State(0); !st.Running {
 		t.Errorf("not running at the end: %+v", st)
+	}
+	if strings.Contains(all, "cannot be reopened") { // (the watchdog of an input that was reopened fine must not go on)
+		t.Errorf("a reopened input was reported as stuck:\n%s", all)
 	}
 	if strings.Contains(all, "context canceled") {
 		t.Errorf("a reopening was logged as a read error:\n%s", all)
