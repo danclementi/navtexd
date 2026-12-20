@@ -150,6 +150,44 @@
   document.addEventListener("pointerdown", (e) => { if (!pan.hidden && !pan.contains(e.target) && !btn.contains(e.target)) show(false); }, true);
   pan.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); show(false); btn.focus(); } });
 
+  // ---- the font: the system's monospaced font (as before), DejaVu Sans Mono (built in), or a monospaced font found on
+  // this computer. Kept per browser like the colours, applied to the same text areas (--msg-font).
+  const K_FONT = "nx-msgfont", MONO = getComputedStyle(document.documentElement).getPropertyValue("--mono").trim() || "monospace";
+  const DEJAVU = '"NX DejaVu Sans Mono", ' + MONO;
+  const KNOWN = ["Bitstream Vera Sans Mono", "DejaVu Sans Mono", "Hack", "Menlo", "Consolas", "Cascadia Mono", "Cascadia Code", "Lucida Console",
+    "Lucida Sans Typewriter", "Courier New", "Liberation Mono", "Noto Sans Mono", "Ubuntu Mono", "Source Code Pro", "Fira Mono", "Fira Code",
+    "JetBrains Mono", "IBM Plex Mono", "Roboto Mono", "Inconsolata", "SF Mono", "Monaco", "Andale Mono", "PT Mono", "Droid Sans Mono", "Courier"];
+  // a font is on this computer when text in it measures differently from the browser's own fallbacks
+  function installed(name) {
+    const c = document.createElement("canvas").getContext("2d"), s = "mmmmmmmmmmlli10OO@#WWwwiiii";
+    return ["monospace", "serif", "sans-serif"].some((base) => {
+      c.font = `72px ${base}`; const a = c.measureText(s).width;
+      c.font = `72px "${name}", ${base}`; return c.measureText(s).width !== a;
+    });
+  }
+  const fsel = $("msg-font");
+  fsel.append(new Option("System monospace (default)", ""), new Option("DejaVu Sans Mono (built in)", "dejavu"));
+  const found = KNOWN.filter((n) => { try { return installed(n); } catch (e) { return false; } });
+  if (found.length) {
+    const g = document.createElement("optgroup"); g.label = "On this computer";
+    for (const n of found) g.append(new Option(n, "local:" + n));
+    fsel.append(g);
+  }
+  const fontStack = (v) => (v === "dejavu" ? DEJAVU : v.startsWith("local:") ? `"${v.slice(6)}", ${MONO}` : MONO);
+  function setFont(v, keep) {
+    if (v.startsWith("local:") && ![...fsel.options].some((o) => o.value === v)) { // (stored here once, not on this computer now: add it anyway; the browser falls back)
+      fsel.append(new Option(v.slice(6) + " (not found)", v));
+    }
+    fsel.value = v;
+    document.documentElement.style.setProperty("--msg-font", fontStack(v));
+    if (keep) try { if (v) localStorage.setItem(K_FONT, v); else localStorage.removeItem(K_FONT); } catch (e) { /* no storage */ }
+  }
+  fsel.onchange = () => setFont(fsel.value, true);
+  let f0 = "";
+  try { f0 = localStorage.getItem(K_FONT) || ""; } catch (e) { /* no storage */ }
+  setFont(f0, false);
+  NX.msgColours.fonts = () => found.slice();
+
   cur = load();
   apply();
 })();

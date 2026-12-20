@@ -891,3 +891,10 @@ Design and later stages: `docs/MCP_DESIGN.md`. Help page: `web/docs/assistants.h
   room, kept inside the window, so that a tile, pane or tab that clips its content (`overflow: hidden`) cannot hide them;
   before this the colours panel did not appear when its button was at the bottom of a short tile. A window resize, or a
   scroll outside the panel, closes it (except the scroll that moving the panel itself causes, `NX.floatOpened`).
+- **Font of the message text** (same panel, `nx-msgfont`): the system monospace stack (`--mono`, the default), DejaVu Sans
+  Mono built in (`web/fonts/DejaVuSansMono.woff2`, 145 KB, regular only; `@font-face` family "NX DejaVu Sans Mono" with
+  `local("DejaVu Sans Mono")` first, so an installed copy is used), or a monospaced font found on this computer: a list of
+  26 known names, kept where text in the font measures differently from the browser's fallbacks (canvas; browsers do not
+  list installed fonts without a permission prompt). A stored font that is no longer there stays selectable, marked
+  "(not found)", and the browser falls back. It drives `--msg-font`, which the message-text areas use instead of `--mono`.
+  `.woff2` is served as `font/woff2` (`mime.AddExtensionType`: Go's own table lacks it).

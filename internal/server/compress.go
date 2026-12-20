@@ -34,6 +34,9 @@ type staticFile struct {
 	ctype   string
 }
 
+// Go's own table of types lacks the font (the system's may lack it too, on Windows).
+func init() { mime.AddExtensionType(".woff2", "font/woff2") }
+
 // staticHandler serves the files of fsys. cache says that the files never change (the embedded ones): they are read and
 // compressed once. Otherwise (development, files on disk) every request reads the file.
 func staticHandler(fsys fs.FS, cache bool) http.Handler {

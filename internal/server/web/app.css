@@ -269,7 +269,9 @@ div.midbox.grp { flex: 1 1 auto; }
 .linkbtn { border: 0; background: none; padding: 0 2px; color: var(--accent); text-decoration: underline dotted; cursor: pointer; font: inherit; }
 
 /* ---- header regrouped: clock under the dials, mini spectrum in the middle, controls on the right ---- */
-:root { --msg-ink: #8cf0a0; --msg-bg: #0f1722; --msg-cand: #f0a0e8; --msg-inv: #e8b040; --msg-kw: #84772a; --msg-zap: #2fb36a; --msg-zapbg: #23744f; --entry: #ffffff; --tabline: #8a94a6; --mono: ui-monospace, "Cascadia Mono", Consolas, "Liberation Mono", "Courier New", monospace; }
+/* DejaVu Sans Mono (Bitstream Vera's successor) ships with navtexd, so that it looks the same on every computer; licence in fonts/DejaVu-LICENSE.txt */
+@font-face { font-family: "NX DejaVu Sans Mono"; src: local("DejaVu Sans Mono"), url("fonts/DejaVuSansMono.woff2") format("woff2"); font-display: swap; }
+:root { --msg-ink: #8cf0a0; --msg-bg: #0f1722; --msg-cand: #f0a0e8; --msg-inv: #e8b040; --msg-kw: #84772a; --msg-zap: #2fb36a; --msg-zapbg: #23744f; --entry: #ffffff; --tabline: #8a94a6; --mono: ui-monospace, "Cascadia Mono", Consolas, "Liberation Mono", "Courier New", monospace; --msg-font: var(--mono); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --entry: #0d1117; --tabline: #5d6b82; } }
 #grp-main { flex-direction: column; align-items: stretch; gap: 5px; flex: 0 0 auto; }
 .mainrow { display: flex; align-items: center; gap: 8px; }
@@ -304,17 +306,19 @@ input.entry, #c-comment { background: var(--entry); color: var(--ink); border: 2
 .msgsw { display: inline-block; width: 30px; text-align: center; font: 600 12px var(--mono); border-radius: 3px; padding: 1px 0; }
 .msgcustom { display: flex; align-items: center; gap: 12px; padding: 4px 6px; border-radius: 4px; }
 .msgcustom input[type=color] { width: 34px; height: 24px; padding: 0; border: 1px solid var(--line); border-radius: 4px; background: none; vertical-align: middle; cursor: pointer; }
+.msgfont { display: flex; align-items: center; gap: 8px; padding: 0 6px; }
+.msgfont select { width: 16em; }
 .msgcr { margin-left: auto; min-width: 12em; text-align: right; }
 .msgcr.bad { color: var(--err, #d33); font-weight: 600; }
-pre.msgsample { flex: none; height: auto; min-height: 0; margin: 0; padding: 6px 8px; font: 12px var(--mono); background: var(--msg-bg); color: var(--msg-ink); border: 1px solid var(--spec-grid); border-radius: 4px; white-space: pre; overflow: hidden; }
+pre.msgsample { flex: none; height: auto; min-height: 0; margin: 0; padding: 6px 8px; font: 12px var(--msg-font); background: var(--msg-bg); color: var(--msg-ink); border: 1px solid var(--spec-grid); border-radius: 4px; white-space: pre; overflow: hidden; }
 .msgfoot { display: flex; justify-content: flex-end; }
 @media (max-width: 1000px) { .hdrrow { flex-wrap: wrap; } }
 
 /* message text: teleprinter style */
-.ticker, pre#text, pre#rec-text, pre#rev-out, pre#rp-text, #rev-in { font-family: var(--mono); font-size: 13px; background: var(--msg-bg); color: var(--msg-ink); border-color: var(--spec-grid); }
+.ticker, pre#text, pre#rec-text, pre#rev-out, pre#rp-text, #rev-in { font-family: var(--msg-font); font-size: 13px; background: var(--msg-bg); color: var(--msg-ink); border-color: var(--spec-grid); }
 .ticker { height: 28px; line-height: 20px; }
 .fix { background: var(--msg-ink); color: var(--msg-bg); } /* autocorrected words: reverse video */
-#rec-text .linkbtn, #rev-sug .linkbtn { font-family: var(--mono); }
+#rec-text .linkbtn, #rev-sug .linkbtn { font-family: var(--msg-font); }
 
 /* status bar */
 footer.schedbar { display: flex; align-items: center; gap: 14px; white-space: nowrap; }
@@ -385,7 +389,7 @@ footer.schedbar { position: static; flex: 0 0 auto; width: 100%; }
 /* revisions, record dialog, report controls, mini scale toggle */
 .revd { background: color-mix(in srgb, #f2c230 30%, transparent); border-bottom: 1px dashed #f2c230; cursor: help; }
 #rec-text .revd, .msgsample .revd { background: var(--msg-cand); color: var(--msg-bg); border-bottom: 0; border-radius: 2px; } /* as the candidate was marked before it was accepted */
-textarea#rev-out { font-family: var(--mono); font-size: 13px; }
+textarea#rev-out { font-family: var(--msg-font); font-size: 13px; }
 #rev-list { margin: 4px 0; }
 fieldset.radios { display: inline-flex; align-items: center; gap: 10px; margin: 0; padding: 2px 10px 4px; border-radius: 6px; }
 fieldset.radios legend { font-size: 11px; padding: 0 4px; color: var(--dim); text-transform: none; font-weight: 400; }
@@ -396,7 +400,7 @@ dialog#rec-dlg::backdrop { background: rgba(0, 0, 0, .45); }
 .dlghead button { min-width: 34px; }
 .dlginfo { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 2px 12px; margin: 0; padding: 8px 12px; font-size: 12px; }
 .dlginfo dt { color: var(--dim); } .dlginfo dd { margin: 0; }
-#dlg-text { flex: 1 1 auto; height: auto; min-height: 0; margin: 0 12px 12px; font-family: var(--mono); background: var(--msg-bg); color: var(--msg-ink); border-color: var(--spec-grid); }
+#dlg-text { flex: 1 1 auto; height: auto; min-height: 0; margin: 0 12px 12px; font-family: var(--msg-font); background: var(--msg-bg); color: var(--msg-ink); border-color: var(--spec-grid); }
 
 /* ---- Log tab: the list fills the panel; filters in two rows; the record is read in a pop-up ---- */
 #tab-log:not([hidden]), #tab-report:not([hidden]) { display: flex; flex-direction: column; overflow: hidden; }
@@ -419,7 +423,7 @@ dialog#rec-dlg::backdrop { background: rgba(0, 0, 0, .45); }
 .clipbuf { position: fixed; left: -1000px; top: 0; }
 .lpstat { flex: none; padding: 2px 8px; font: 12px var(--font); color: var(--dim); border-top: 1px solid var(--line); background: var(--panel); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 .lpstat b { color: var(--ink); }
-#tab-log .lptext { flex: 1 1 auto; min-height: 0; margin: 0; padding: 4px 8px; overflow: auto; font-family: var(--mono); font-size: 13px; background: var(--msg-bg); color: var(--msg-ink); white-space: pre; }
+#tab-log .lptext { flex: 1 1 auto; min-height: 0; margin: 0; padding: 4px 8px; overflow: auto; font-family: var(--msg-font); font-size: 13px; background: var(--msg-bg); color: var(--msg-ink); white-space: pre; }
 #lp-text .fix { background: var(--msg-ink); color: var(--msg-bg); }
 #tab-log .filters { display: block; margin-bottom: 4px; }
 .filters .frow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-bottom: 6px; }
@@ -440,7 +444,7 @@ dialog#log-dlg { width: min(1000px, 96vw); height: min(780px, 94vh); padding: 0;
 dialog#log-dlg[open] { display: flex; flex-direction: column; }
 dialog#log-dlg::backdrop { background: rgba(0, 0, 0, .45); }
 #rv-body .ldinfo { padding: 0 0 4px; border-bottom: 1px solid var(--line); }
-#rv-body .ldinfo .dlginfo { grid-template-columns: auto 18em auto 7em auto minmax(0, 1fr); align-items: center; }
+#rv-body .ldinfo .dlginfo { grid-template-columns: auto 15em auto 7em auto minmax(0, 1fr); align-items: center; }
 #rv-body .ldinfo .dlginfo dd { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #rv-body .ldinfo .dlginfo .v { display: block; overflow: hidden; text-overflow: ellipsis; }
 #rv-body .ldinfo .dlginfo dd input:not(.mini) { width: 100%; box-sizing: border-box; }
@@ -452,7 +456,7 @@ dialog#log-dlg::backdrop { background: rgba(0, 0, 0, .45); }
 #rv-body .cands { padding: 2px 12px 4px; font-size: 12px; display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; }
 #rv-body .ldtext { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding: 6px 12px 0; }
 #rv-body .ldtext label { align-self: flex-start; margin-bottom: 4px; }
-#rv-body #rec-text { flex: 1 1 auto; height: auto; min-height: 60px; margin: 0; font-family: var(--mono); background: var(--msg-bg); color: var(--msg-ink); border-color: var(--spec-grid); }
+#rv-body #rec-text { flex: 1 1 auto; height: auto; min-height: 60px; margin: 0; font-family: var(--msg-font); background: var(--msg-bg); color: var(--msg-ink); border-color: var(--spec-grid); }
 #rv-body #rec-text.endlist { display: flex; align-items: center; justify-content: center; color: var(--dim); font-family: inherit; font-size: 18px; }
 #rv-body .ldrev { flex: 0 0 auto; display: flex; gap: 10px; align-items: stretch; padding: 8px 12px 10px; border-top: 1px solid var(--line); margin-top: 6px; }
 #rv-body .ldrev textarea { flex: 1 1 0; min-width: 0; resize: none; }
@@ -487,7 +491,7 @@ dialog#rp-dlg::backdrop { background: rgba(0, 0, 0, .45); }
 .rehead { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; min-height: 30px; }
 .rebody #re-text { margin: 6px 0 0; }
 #re-host { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding: 8px 12px 0; }
-#re-text { width: auto; min-width: 0; box-sizing: border-box; flex: 1 1 auto; min-height: 0; margin: 6px 12px; resize: none; white-space: pre; overflow: auto; font-family: var(--mono); background: var(--msg-bg); color: var(--msg-ink); border: 1px solid var(--spec-grid); }
+#re-text { width: auto; min-width: 0; box-sizing: border-box; flex: 1 1 auto; min-height: 0; margin: 6px 12px; resize: none; white-space: pre; overflow: auto; font-family: var(--msg-font); background: var(--msg-bg); color: var(--msg-ink); border: 1px solid var(--spec-grid); }
 #rp-dlg .dlgfoot { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--line); }
 #rp-dlg button.primary { font-weight: 600; border-color: var(--accent); }
 
@@ -641,7 +645,7 @@ nav #helplink:hover { color: var(--ink); }
 #rv-body .ldinfo .setby { display: flex; gap: 8px; align-items: center; min-width: 0; }
 #rv-body .ldinfo .slotl { color: var(--dim); }
 #rv-body .ldinfo .ovr { display: flex; gap: 8px; align-items: center; min-width: 0; }
-#rv-body .ldinfo .ovr select { width: 17em; max-width: 100%; }
+#rv-body .ldinfo .ovr select { width: 10.2em; max-width: 100%; }
 #rv-body .ldinfo .ovr button { font-size: 12px; padding: 0 8px; line-height: 18px; }
 #rv-body .whyp { display: grid; gap: 2px; padding: 2px 0 3px; max-height: 28vh; overflow: auto; }
 #rv-body .whyg { display: grid; grid-template-columns: 17em 1.6em auto auto repeat(5, auto) minmax(2em, 1fr); gap: 1px 8px; align-items: center; }

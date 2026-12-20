@@ -86,3 +86,11 @@ modules into the program: `github.com/google/jsonschema-go` (MIT), `github.com/y
 `github.com/segmentio/encoding` and `github.com/segmentio/asm` (MIT), `golang.org/x/oauth2`, `golang.org/x/sync` and
 `golang.org/x/time` (BSD-3-Clause). All are compatible with the GNU General Public License v3. Their licence files are in
 [`licenses/mcp-go-sdk-THIRD-PARTY.md`](licenses/mcp-go-sdk-THIRD-PARTY.md).
+
+## DejaVu Sans Mono (message text font)
+
+`internal/server/web/fonts/DejaVuSansMono.woff2` is DejaVu Sans Mono 2.37 (from the `dejavu-fonts-ttf` package, converted
+to WOFF2 without changes to the glyphs), offered as a font for the message text. DejaVu is derived from the Bitstream Vera
+fonts: the Vera glyphs are (c) Bitstream, Inc., under the Bitstream Vera Fonts licence; the DejaVu changes are in the public
+domain; glyphs from the Arev fonts are (c) Tavmjong Bah. The licence allows the fonts to be bundled and redistributed with
+software. Its full text is in [`internal/server/web/fonts/DejaVu-LICENSE.txt`](internal/server/web/fonts/DejaVu-LICENSE.txt).
