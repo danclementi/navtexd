@@ -5,6 +5,7 @@ package segment
 
 import (
 	"strings"
+	"unicode"
 
 	"navtex/internal/navtex"
 	"navtex/internal/textmark"
@@ -27,6 +28,8 @@ type Line struct {
 	Quality float64 // 0..100, mean over the line
 	Text    string
 	Inv     bool // some of the line was decoded with the tones the other way round (mark = the lower tone; see SetInverted)
+	invN    int  // characters of the line decoded inverted (see plausibleInversion)
+	allN    int  // characters of the line (spaces not counted)
 }
 
 // Record is one received transmission.
@@ -169,7 +172,13 @@ func (s *Segmenter) Feed(text string, t float64) {
 			if len(s.buf) > 0 {
 				s.endLine(nT)
 			}
-			s.cur.Lines = append(s.cur.Lines, Line{StreamS: nT, Quality: s.quality(nT, t), Text: "NNNN", Inv: nI})
+			nN := 0
+			for _, f := range s.bufI[n-4 : n] {
+				if f {
+					nN++
+				}
+			}
+			s.cur.Lines = append(s.cur.Lines, Line{StreamS: nT, Quality: s.quality(nT, t), Text: "NNNN", Inv: nI, invN: nN, allN: 4})
 			s.close(t, true)
 		case n >= s.cfg.MaxLineChars:
 			s.endLine(t)
@@ -326,6 +335,14 @@ func (s *Segmenter) addLine(t float64) {
 		inv = s.inv
 	}
 	ln := Line{StreamS: start, Quality: s.quality(start, t), Text: text, Inv: inv}
+	for i, r := range s.buf {
+		if !unicode.IsSpace(r) {
+			ln.allN++
+			if i < len(s.bufI) && s.bufI[i] {
+				ln.invN++
+			}
+		}
+	}
 	s.cur.Lines = append(s.cur.Lines, ln)
 	s.buf, s.bufT, s.bufI = s.buf[:0], s.bufT[:0], s.bufI[:0]
 	if s.OnLine != nil && strings.TrimSpace(text) != "" {
@@ -370,5 +387,24 @@ func (s *Segmenter) close(t float64, nnnn bool) {
 		}
 		r.B1, r.B2, r.Serial, _ = navtex.SplitHeader(head)
 	}
+	plausibleInversion(r)
 	s.emit(*r)
+}
+
+// plausibleInversion keeps the inverted-polarity marks of a record only when most of its text was decoded inverted. A
+// station does not change its polarity in the middle of a message, nor does a receiver by itself: a short stretch
+// decoded inverted inside a message decoded the right way round is a weak signal that the decoder briefly framed the
+// wrong way (noise that happened to look like inverted words), not an inverted signal, and marking it would mislead.
+func plausibleInversion(r *Record) {
+	inv, all := 0, 0
+	for _, l := range r.Lines {
+		inv += l.invN
+		all += l.allN
+	}
+	if inv > 0 && 2*inv >= all {
+		return
+	}
+	for i := range r.Lines {
+		r.Lines[i].Inv = false
+	}
 }

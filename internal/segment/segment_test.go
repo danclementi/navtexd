@@ -127,24 +127,42 @@ func TestFullWidthEnd(t *testing.T) {
 	}
 }
 
-// Lines decoded after a lock in inverted polarity are marked; a line that mixes both is marked too.
+// Lines decoded after a lock in inverted polarity are marked when most of the message was decoded so; a short inverted
+// stretch inside a message decoded the right way round is a false lock on a weak signal and is not marked.
 func TestInvertedLinesAreMarked(t *testing.T) {
-	var got []Record
-	s := New(DefaultConfig(), nil, func(r Record) { got = append(got, r) })
-	s.Feed("ZCZC FA01\nFIRST LINE\nSECOND ", 1)
-	s.SetInverted(true)
-	s.Feed("HALF\nTHIRD LINE\n", 2)
-	s.SetInverted(false)
-	s.Feed("FOURTH LINE\nNNNN", 3)
-	if len(got) != 1 {
-		t.Fatalf("%d records", len(got))
+	run := func(feed func(s *Segmenter)) []bool {
+		var got []Record
+		s := New(DefaultConfig(), nil, func(r Record) { got = append(got, r) })
+		feed(s)
+		if len(got) != 1 {
+			t.Fatalf("%d records", len(got))
+		}
+		var inv []bool
+		for _, l := range got[0].Lines {
+			inv = append(inv, l.Inv)
+		}
+		return inv
 	}
-	var inv []bool
-	for _, l := range got[0].Lines {
-		inv = append(inv, l.Inv)
+	// mostly inverted: the inverted lines are marked, a line that mixes both too
+	inv := run(func(s *Segmenter) {
+		s.Feed("ZCZC FA01\nFIRST ", 1)
+		s.SetInverted(true)
+		s.Feed("LINE\nSECOND LINE OF THE TEXT\nTHIRD LINE OF THE TEXT\nNNNN", 2)
+	})
+	if want := []bool{false, true, true, true, true}; fmt.Sprint(inv) != fmt.Sprint(want) {
+		t.Errorf("mostly inverted: %v, want %v", inv, want)
 	}
-	want := []bool{false, false, true, true, false, false}
-	if fmt.Sprint(inv) != fmt.Sprint(want) {
-		t.Errorf("inverted lines %v, want %v (%q)", inv, want, got[0].Text())
+	// a short inverted stretch inside a normal message: nothing marked
+	inv = run(func(s *Segmenter) {
+		s.Feed("ZCZC FA01\nFIRST LINE OF THE TEXT\nSECOND ", 1)
+		s.SetInverted(true)
+		s.Feed("~X~\n", 2)
+		s.SetInverted(false)
+		s.Feed("FOURTH LINE OF THE TEXT\nNNNN", 3)
+	})
+	for i, v := range inv {
+		if v {
+			t.Errorf("line %d marked in a message decoded mostly the right way round: %v", i, inv)
+		}
 	}
 }

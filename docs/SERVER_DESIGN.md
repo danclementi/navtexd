@@ -898,3 +898,12 @@ Design and later stages: `docs/MCP_DESIGN.md`. Help page: `web/docs/assistants.h
   list installed fonts without a permission prompt). A stored font that is no longer there stays selectable, marked
   "(not found)", and the browser falls back. It drives `--msg-font`, which the message-text areas use instead of `--mono`.
   `.woff2` is served as `font/woff2` (`mime.AddExtensionType`: Go's own table lacks it).
+- **Only a plausible inversion is marked** (`segment.plausibleInversion`, when a record is emitted): the marks are kept
+  only when at least half of the record's characters (spaces not counted) were decoded inverted. A station does not
+  change its polarity mid-message, nor does a receiver by itself; a short inverted stretch inside a message decoded the
+  right way round is a weak signal briefly framed the wrong way (record 0x4EFB: 22 of 96 lines marked, at most 9 % of
+  the characters, all junk). Checked: the corpus run from 0 ms gives no inverted lock at all (252 locks, all pol +1);
+  the corpus with the spectrum mirrored (each case retuned to the mirrored channel) locks pol -1 throughout, with the
+  same lengths, unreadable rates and vocabulary words as the plain run, and a mirrored clip marks every line; the plain
+  clip marks none. On that corpus, `decoder.polarity` normal against auto gives the same words and messages and about
+  100 more unreadable characters per start (auto stays the default).
