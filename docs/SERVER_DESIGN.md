@@ -914,3 +914,20 @@ Design and later stages: `docs/MCP_DESIGN.md`. Help page: `web/docs/assistants.h
 - Log lines of a reopening: instead of the full "stop: …" and "start: …" lines (which made a short device hiccup look
   like the channel being stopped and started), a reopening logs "auto stop/restart initiated" and then
   "input reopened: <input>"; the "opening the input again" line is gone. Real starts and stops log as before.
+- **Dead audio** (replaces "constant samples"): a block counts as dead when it holds at most 4 different sample values
+  (`dead()` in watchdog.go). A virtual cable whose feeding program has stopped goes on delivering samples, but only
+  silence with the lowest bit flickering: Muzychenko's VAC after SDR Console was stopped gave 0 and +-1/32768 only, at
+  -97 dBFS (clip 20261220T193108Z), which the old exact-constant test took for live audio, so nothing was reported. Real
+  noise takes many values however weak (a level threshold would misfire on a quiet 24-bit radio). Checked on the 64
+  other clips in navtex-data (14,510 blocks of 16,384 samples, real and I/Q): no block is dead; in the VAC clip every
+  block after the feeder stopped is. Dead audio is reported after `watchdog_s` ("the audio has been silent … the program
+  or receiver feeding this input may have stopped"), not reopened (the input itself works), and "audio is arriving
+  again" follows when the feeder comes back.
+
+## 72. Monitor tab: hide the channel controls
+
+- A small arrow button at the right end of the *In-progress message* heading hides `#chlines` (the per-channel control
+  rows) or shows it again; hidden, the in-progress text grows into the space. Shown is the default; hidden is kept per
+  browser (`nx-chlines` = "hidden"; prefs.js carries it into the defaults for new browsers). Two states only, no compact
+  view: the thumbnail spectra, always on screen, already show each channel's lock, sync and data. Icons chevron-up and
+  chevron-down (Tabler) added.

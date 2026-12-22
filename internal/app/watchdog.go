@@ -8,13 +8,14 @@ import (
 )
 
 // inputWatch notices a live input that has gone quiet in the wrong way: no samples arriving at all (a frozen USB or
-// virtual audio path, a radio that stopped sending), or samples that never change (a muted or disconnected device).
+// virtual audio path, a radio that stopped sending), or audio that is dead (a muted or disconnected device, or a virtual
+// cable whose feeding program has stopped: it goes on delivering silence, often with the lowest bit flickering).
 // Either looks like an empty band otherwise. It reports both; when no samples arrive at all and reopen is set
 // (input.watchdog_reopen), it also has the input closed and opened again (the runner does that, see Runner.run).
 type inputWatch struct {
 	after   time.Duration
 	log     func(level, text string)
-	lastNew atomic.Int64 // unix nanoseconds of the last block with changing samples
+	lastNew atomic.Int64 // unix nanoseconds of the last block with live audio (not dead)
 	lastAny atomic.Int64 // unix nanoseconds of the last block of any kind
 	gotNew  atomic.Bool  // a block with changing samples has arrived
 	warned  bool
@@ -34,21 +35,41 @@ func newInputWatch(after time.Duration, log func(level, text string)) *inputWatc
 	return w
 }
 
-// constant reports whether every sample of the block has the same value.
-func constant(b []complex64) bool {
-	for _, v := range b[1:] {
-		if v != b[0] {
+// dead reports whether the block holds no audio: at most deadValues different sample values. Silence from a sound
+// card or a virtual cable is one value, or the lowest bit flickering (0 and one step either side: Muzychenko's VAC after
+// SDR Console stopped feeding it gave 0 and +-1/32768 only, at -97 dBFS). Any real receiver noise, however weak, takes
+// many values, even from a 16-bit path; a quiet 24-bit radio has thousands. (A level threshold would not do: a good
+// 24-bit radio on a quiet band can be that faint.)
+func dead(b []complex64) bool {
+	var seen [deadValues]complex64
+	n := 0
+	for _, v := range b {
+		known := false
+		for _, s := range seen[:n] {
+			if s == v {
+				known = true
+				break
+			}
+		}
+		if known {
+			continue
+		}
+		if n == deadValues {
 			return false
 		}
+		seen[n] = v
+		n++
 	}
 	return true
 }
+
+const deadValues = 4
 
 // block is called for every block read from the input.
 func (w *inputWatch) block(b []complex64) {
 	now := time.Now().UnixNano()
 	w.lastAny.Store(now)
-	if len(b) > 1 && !constant(b) {
+	if len(b) > 1 && !dead(b) {
 		w.lastNew.Store(now)
 		w.gotNew.Store(true)
 	}
@@ -103,6 +124,6 @@ func (w *inputWatch) check(now time.Time) {
 		}
 		w.log("warn", fmt.Sprintf("input: no new samples for %.0f s (the input has stopped delivering; check the device or the radio, and restart the channel if needed)", quiet.Seconds()))
 	} else {
-		w.log("warn", fmt.Sprintf("input: the samples have not changed for %.0f s (muted or disconnected input?)", quiet.Seconds()))
+		w.log("warn", fmt.Sprintf("input: the audio has been silent for %.0f s (nothing but the lowest bit changes): the program or receiver feeding this input may have stopped, or the input is muted or disconnected", quiet.Seconds()))
 	}
 }

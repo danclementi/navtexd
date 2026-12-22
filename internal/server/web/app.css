@@ -605,6 +605,12 @@ button.mw:disabled, button.mw:disabled:hover { cursor: default; opacity: 1; colo
 .chmini .chip { padding: 0 2px; font-size: 12px; }
 .specgrp.sel { border-color: var(--accent, #2a6fdb); }
 #tab-status #chlines { flex: 0 0 auto; margin-bottom: 8px; }
+#tab-status #chlines[hidden] { display: none; }
+/* the button that hides or shows the channel controls, at the right end of the text heading (it never moves) */
+#tab-status h3.inprogh { display: flex; align-items: center; }
+.chtoggle { margin-left: auto; flex: none; width: 26px; height: 22px; padding: 0; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 4px; background: none; color: var(--dim); cursor: pointer; }
+.chtoggle:hover { color: var(--ink); }
+.chtoggle .ic { width: 16px; height: 16px; }
 
 .dlgsep { display: inline-block; width: 14px; }
 /* the record pop-up: only the controls, the message and the shift reverser boxes can be selected */

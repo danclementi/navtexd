@@ -16,6 +16,24 @@
   NX.pad = pad; NX.hms = hms;
   NX.hex = (id) => "0x" + Number(id).toString(16).toUpperCase().padStart(8, "0"); // record numbers are shown in hexadecimal
   NX.stamp = (ms) => { const d = new Date(ms); return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${hms(ms)}`; };
+  // The Monitor tab's channel controls: shown (the default) or hidden, kept in this browser. Hidden, the in-progress
+  // text takes their place; the button that brings them back stays at the right end of the text's heading.
+  (() => {
+    const box = NX.$("chlines"), b = NX.$("b-chlines"), K = "nx-chlines";
+    if (!box || !b) return;
+    const show = (on, keep) => {
+      box.hidden = !on;
+      b.setAttribute("aria-expanded", String(on));
+      b.title = on ? "Hide the channel controls (the small spectra still show each channel's state)" : "Show the channel controls";
+      b.querySelector("use").setAttribute("href", on ? "#i-chevron-up" : "#i-chevron-down");
+      if (keep) try { if (on) localStorage.removeItem(K); else localStorage.setItem(K, "hidden"); } catch (e) { /* no storage */ }
+    };
+    let hidden = false;
+    try { hidden = localStorage.getItem(K) === "hidden"; } catch (e) { /* no storage */ }
+    show(!hidden, false);
+    b.onclick = () => show(box.hidden, true);
+  })();
+
   // A panel that drops down from a button (the message colours, the Review's view settings). It is drawn with fixed
   // position on the page itself (or in the open pop-up), so that a tile, pane or tab that clips its content cannot hide
   // it: below the button where there is room, else above it, kept inside the window. align "right": its right edge at
