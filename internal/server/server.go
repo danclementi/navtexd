@@ -38,7 +38,7 @@ import (
 var webFS embed.FS
 
 // Version is shown in the client.
-const Version = "0.13.1"
+const Version = "0.14.0"
 
 // Server serves the API, the live event stream and the web client.
 type Server struct {
