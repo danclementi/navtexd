@@ -271,7 +271,7 @@ type Input struct {
 	Source         string          `json:"source" doc:"file = WAV recording; device = sound card or virtual audio cable; stdin = raw PCM piped in; hpsdr = OpenHPSDR radio (Protocol 1 or 2); sdrconnect = SDRplay RSP through the SDRconnect program; spyserver = Airspy HF+ through the SpyServer program" choices:"file,device,stdin,hpsdr,sdrconnect,spyserver"`
 	BlockSize      int             `json:"block_size" unit:"samples" doc:"Samples read from the source at a time"`
 	WatchdogS      float64         `json:"watchdog_s" unit:"s" doc:"Warn when a live input (sound card, radio, stdin) delivers no new samples, or the same value over and over, for this long; 0 = off"`
-	WatchdogReopen bool            `json:"watchdog_reopen" doc:"When a live input delivers no samples at all for watchdog_s (a radio that stopped sending, a frozen sound card), close it and open it again by itself; if that brings nothing, it tries again after 15 s, 30 s, 1, 2 and then every 5 minutes. Off = only warn"`
+	WatchdogReopen bool            `json:"watchdog_reopen" doc:"Keep a live input (radio, network receiver, sound card) going by itself: when it delivers no samples at all for watchdog_s, stops with an error (a radio or server restarted), or cannot be opened, open it again; if that brings nothing, it tries again after 15 s, 30 s, 1, 2 and then every 5 minutes. Channels that share the input follow. Off = only warn, and a stopped input stays stopped"`
 	Device         DeviceInput     `json:"device"`
 	HPSDR          HPSDRInput      `json:"hpsdr"`
 	SDRconnect     SDRconnectInput `json:"sdrconnect"`

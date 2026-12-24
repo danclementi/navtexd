@@ -291,6 +291,12 @@ func (r *Runner) runGuarded(ctx context.Context, c *chain, cfg config.Config, cm
 	return false
 }
 
+// canRetry tells whether this channel opens its input again by itself when it fails to open or stops: a live input of
+// its own (not a file, not standard input, which cannot be opened again), with input.watchdog_reopen on.
+func canRetry(cfg config.Config) bool {
+	return cfg.Input.WatchdogReopen && cfg.Input.SharedFrom == 0 && cfg.Input.Source != "file" && cfg.Input.Source != "stdin"
+}
+
 // reopenDelay is the pause before the n-th reopening in a row of a stalled input (n >= 1): short the first time, then
 // longer, so that a radio that is switched off is not called every few seconds all night.
 func reopenDelay(n int) time.Duration {
@@ -648,11 +654,15 @@ func (r *Runner) run(ctx context.Context, c *chain, cfg config.Config, cmds chan
 		src, err = openSource(sctx, cfg, source.WithRadios(r.Radios))
 	}
 	if err != nil {
-		fail(err)
-		if c.reopens.Load() > 0 && ctx.Err() == nil { // reopening a stalled input: keep trying (the radio may be off for a while)
+		// A live input that cannot be opened (the radio or its server is off or restarting, the device is busy) is tried
+		// again by itself, with growing pauses; so is a channel that shares an input whose owner is trying again.
+		retry := ctx.Err() == nil && (canRetry(cfg) || cfg.Input.SharedFrom > 0 && r.chains[cfg.Input.SharedFrom-1].reopens.Load() > 0)
+		if retry {
 			c.reopens.Add(1)
 			c.reopen.Store(true)
+			err = fmt.Errorf("%w (trying again in %.0f s)", err, reopenDelay(int(c.reopens.Load())).Seconds())
 		}
+		fail(err)
 		return
 	}
 	defer src.Close()
@@ -820,7 +830,7 @@ func (r *Runner) run(ctx context.Context, c *chain, cfg config.Config, cmds chan
 				log("info", "input: samples are arriving again after reopening it")
 			}
 		}
-		if cfg.Input.WatchdogReopen && cfg.Input.SharedFrom == 0 { // (a channel that shares an input follows its owner)
+		if canRetry(cfg) { // (a channel that shares an input follows its owner; a file or standard input cannot be reopened)
 			wd.reopen = func() {
 				c.reopens.Add(1)
 				c.reopen.Store(true)
@@ -879,7 +889,21 @@ loop:
 	eng.Flush()
 	r.in.flush() // the records of this channel are in the database before it says it has stopped
 	sum := eng.Summary()
-	if c.reopen.Load() && ctx.Err() == nil { // (the watchdog closed the input: the channel goes on with it reopened)
+	// A live input that stopped by itself (the radio stopped sending, its server was restarted, the device went away) is
+	// opened again, as the watchdog does with a stalled one: the channel does not stay stopped.
+	stalled := c.reopen.Load() // (the watchdog closed it)
+	if endErr != nil && !stalled {
+		log("error", "read: "+endErr.Error())
+	}
+	if !stalled && src.Live && ctx.Err() == nil && canRetry(cfg) {
+		if endErr == nil {
+			log("warn", "input: the input ended by itself")
+		}
+		c.reopens.Add(1)
+		c.reopen.Store(true)
+		c.restarts.Add(1) // (the channels that share this input start again after it)
+	}
+	if c.reopen.Load() && ctx.Err() == nil { // (the channel goes on with the input reopened)
 		log("info", "auto stop/restart initiated")
 	} else {
 		log("info", fmt.Sprintf("stop: %.1f s, %d records stored, %d locked symbols, carrier %+.1f Hz, bit order %v", sum.Seconds, c.stored.Load(), sum.SymbolsLocked, sum.FinalF0, sum.Order))
@@ -887,9 +911,8 @@ loop:
 	st := State{Info: src.Info, Since: time.Now().UTC()}
 	switch {
 	case c.reopen.Load() && ctx.Err() == nil:
-		st.Info = "the input stalled: opening it again"
+		st.Info = "the input stopped: opening it again"
 	case endErr != nil:
-		log("error", "read: "+endErr.Error())
 		st.Error = "read: " + endErr.Error()
 	case ctx.Err() == nil:
 		st.Info = "end of input: " + src.Info

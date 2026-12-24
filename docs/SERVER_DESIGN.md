@@ -931,3 +931,13 @@ Design and later stages: `docs/MCP_DESIGN.md`. Help page: `web/docs/assistants.h
   browser (`nx-chlines` = "hidden"; prefs.js carries it into the defaults for new browsers). Two states only, no compact
   view: the thumbnail spectra, always on screen, already show each channel's lock, sync and data. Icons chevron-up and
   chevron-down (Tabler) added.
+- **Every live input retries, not only a stalled one** (`canRetry`: `input.watchdog_reopen` on, an input of its own,
+  not a file or standard input, which cannot be opened again). A channel whose live input stops by itself (a read
+  error such as "the radio has stopped sending data" when the HPSDR server is restarted, or an unexpected end) is
+  opened again after `reopenDelay`, as a stalled one is: the error is logged, then "auto stop/restart initiated" and,
+  once open, "input reopened: …". An input that cannot be opened (at program start, or while its server restarts)
+  is tried again too, the error saying "(trying again in N s)". A channel that shares the input follows its owner: it
+  starts again when the owner's restart count changes, and a failed `openShared` is retried while the owner is
+  retrying. Before, such a channel stopped for good (seen 2026-12-23: channel 1 on a Protocol 1 server, channels 2
+  and 3 sharing it, all stopped when the server was restarted). Test: `TestFailedInputIsOpenedAgain` (fails to open
+  at start, fails while reading, fails to open once more, then works; channel 2 shares it), with -race.
